@@ -23,6 +23,15 @@ const INVITATIONS = {
   puz: { option: 'Un acertijo', ask: 'resolver un acertijo', reply: 'Vamos a los acertijos. Podemos buscar parejas o jugar al eco.' },
 };
 
+function WelcomeHeading({ name }) {
+  return (
+    <header className="home-wordmark">
+      <img src={PIPA_LOGO} alt="Pipa, el búho" width="58" height="58" />
+      <h1 className="logo">¡Hola, {name}!<small>Pipa · Mi pequeño mundo</small></h1>
+    </header>
+  );
+}
+
 export function Home() {
   const st = useStore();
   const name = st.settings.name || 'Carmen';
@@ -77,13 +86,8 @@ export function Home() {
     return (
       <main className="welcome">
         <div className="sun" /><div className="cloud c1" /><div className="cloud c2" />
-        <img className="welcome-pipa-logo" src={PIPA_LOGO} alt="Pipa, el búho" width="160" height="160" />
-        <h1>Pipa</h1>
-        <p className="sub">Mi pequeño mundo</p>
-        <div className="welcome-carmen">
-          <CarmenChar className="welcome-avatar" name={name} />
-          <h2>¡Hola, {name}!</h2>
-        </div>
+        <WelcomeHeading name={name} />
+        <CarmenChar className="welcome-avatar" name={name} />
         <button className="btn go play" aria-label="Entrar a jugar" onClick={begin}>▶</button>
       </main>
     );
@@ -94,10 +98,7 @@ export function Home() {
       <svg className="hills" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 140Q180 40 360 130T720 110T1000 90V300H0Z" fill="#bfe8b8" /><path d="M0 200Q250 120 500 190T1000 170V300H0Z" fill="#a4dba0" />
       </svg>
-      <header className="home-wordmark">
-        <img src={PIPA_LOGO} alt="Pipa, el búho" width="58" height="58" />
-        <h1 className="logo">¡Hola, {name}!<small>Pipa · Mi pequeño mundo</small></h1>
-      </header>
+      <WelcomeHeading name={name} />
       <nav className="portals" aria-label="Mundos">
         {WORLDS.map((w) => (
           <button key={w.id} className="portal" style={{ '--c': w.color }} aria-label={w.name} onClick={() => go(`/w/${w.id}`)}>
