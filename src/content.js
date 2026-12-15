@@ -1,0 +1,111 @@
+// Contenido. Información simplificada pero correcta; nada inventado.
+import { STORIES } from './stories.js';
+export const STICKER_EVERY = 5; // una pegatina cada 5 estrellas (nunca se pierden)
+export const STICKERS = [
+  ['🦋', 'mariposa'], ['🌈', 'arcoíris'], ['🐙', 'pulpo'], ['🦄', 'unicornio'], ['🍓', 'fresa'], ['🌻', 'girasol'],
+  ['🐳', 'ballena'], ['🚀', 'cohete'], ['🎈', 'globo'], ['🐝', 'abeja'], ['🍀', 'trébol'], ['🐢', 'tortuga'],
+  ['🌟', 'estrella'], ['🐞', 'mariquita'], ['🍉', 'sandía'], ['🦕', 'dinosaurio'],
+];
+
+export const WORLDS = [
+  { id: 'atelier', name: 'El Atelier de Carmen', emoji: '🎨', color: '#ffd3dc', acts: ['libre', 'colorear'] },
+  { id: 'lib', name: 'La biblioteca de cuentos', emoji: '📚', color: '#ffe6c9', acts: STORIES.map((s) => s.id) },
+  { id: 'geo', name: 'La vuelta al mundo', emoji: '🗺️', color: '#cfe8ff', acts: ['atlas', 'ubica', 'animales', 'banderas'] },
+  { id: 'num', name: 'El bosque de los números', emoji: '🌳', color: '#cdeedd', acts: ['manzanas', 'sumas'] },
+  { id: 'time', name: 'La máquina del tiempo', emoji: '⏳', color: '#fff1b8', acts: ['linea', 'orden', 'epoca'] },
+  { id: 'lab', name: 'El laboratorio de las maravillas', emoji: '🔬', color: '#e3d7ff', acts: ['planta', 'colores'] },
+  { id: 'puz', name: 'La isla de los acertijos', emoji: '🧩', color: '#c9f0ef', acts: ['memoria', 'serie'] },
+];
+
+// Actividades que no son rondas (pantallas propias): lienzo, colorear, atlas, línea del tiempo y cuentos.
+export const SPECIAL = ['libre', 'colorear', 'atlas', 'linea', ...STORIES.map((s) => s.id)];
+export const ACT_INFO = {
+  ...Object.fromEntries(STORIES.map((s) => [s.id, [s.title, s.emoji]])),
+  atlas: ['Atlas del mundo', '🌍'], ubica: ['¿De dónde es?', '📍'], linea: ['Viaja por la historia', '🕰️'],
+  libre: ['Lienzo libre', '🖌️'], colorear: ['Colorear', '🖍️'],
+  animales: ['¿Dónde vive?', '🦁'], banderas: ['Banderas', '🚩'],
+  manzanas: ['Recoge manzanas', '🍎'], sumas: ['Más y menos', '➕'],
+  orden: ['Ordena el tiempo', '🦖'], epoca: ['¿De qué época?', '🏰'],
+  planta: ['La planta', '🌱'], colores: ['Mezcla colores', '🎨'],
+  memoria: ['Parejas', '🃏'], serie: ['¿Qué sigue?', '🔴'],
+};
+
+export const WORDS = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
+
+export const CONTINENTS = [
+  { id: 'africa', name: 'África', emoji: '🌍', color: '#ffe0a8' },
+  { id: 'america', name: 'América', emoji: '🌎', color: '#c9f0c9' },
+  { id: 'asia', name: 'Asia', emoji: '🌏', color: '#ffd3dc' },
+  { id: 'europa', name: 'Europa', emoji: '🌍', color: '#cfe8ff' },
+  { id: 'oceania', name: 'Oceanía', emoji: '🌏', color: '#d9ccff' },
+  { id: 'antartida', name: 'La Antártida', emoji: '❄️', color: '#e6f4ff' },
+];
+
+export const ANIMALS = [
+  { id: 'leon', emoji: '🦁', say: 'el león', continent: 'africa' },
+  { id: 'canguro', emoji: '🦘', say: 'el canguro', continent: 'oceania' },
+  { id: 'panda', emoji: '🐼', say: 'el panda gigante', continent: 'asia' },
+  { id: 'llama', emoji: '🦙', say: 'la llama', continent: 'america' },
+  { id: 'pinguino', emoji: '🐧', say: 'el pingüino emperador', continent: 'antartida' },
+  { id: 'lobo', emoji: '🐺', say: 'el lobo ibérico', continent: 'europa' },
+];
+
+// t: 'h' franjas horizontales, 'v' verticales; w: pesos; c: colores
+export const COUNTRIES = [
+  { id: 'es', name: 'España', t: 'h', w: [1, 2, 1], c: ['#c60b1e', '#ffc400', '#c60b1e'] },
+  { id: 'fr', name: 'Francia', t: 'v', c: ['#0055a4', '#ffffff', '#ef4135'] },
+  { id: 'it', name: 'Italia', t: 'v', c: ['#009246', '#ffffff', '#ce2b37'] },
+  { id: 'de', name: 'Alemania', t: 'h', c: ['#000000', '#dd0000', '#ffce00'] },
+  { id: 'ie', name: 'Irlanda', t: 'v', c: ['#169b62', '#ffffff', '#ff883e'] },
+  { id: 'nl', name: 'Países Bajos', t: 'h', c: ['#ae1c28', '#ffffff', '#21468b'] },
+  { id: 'jp', name: 'Japón', t: 'circle' },
+  { id: 'gl', name: 'Galicia', t: 'galicia' },
+  { id: 'ru', name: 'Rusia', t: 'h', c: ['#ffffff', '#0039a6', '#d52b1e'] },
+  { id: 'eg', name: 'Egipto', t: 'h', c: ['#ce1126', '#ffffff', '#000000'] },
+  { id: 'in', name: 'India', t: 'h', c: ['#ff9933', '#ffffff', '#138808'], e: '☸️' },
+  { id: 'ca', name: 'Canadá', t: 'v', w: [1, 2, 1], c: ['#d52b1e', '#ffffff', '#d52b1e'], e: '🍁' },
+  { id: 'mx', name: 'México', t: 'v', c: ['#006847', '#ffffff', '#ce1126'], e: '🦅' },
+  { id: 'pe', name: 'Perú', t: 'v', c: ['#d91023', '#ffffff', '#d91023'] },
+  { id: 'ar', name: 'Argentina', t: 'h', c: ['#74acdf', '#ffffff', '#74acdf'], e: '☀️' },
+  { id: 'gb', name: 'Reino Unido', t: 'gb' },
+  { id: 'br', name: 'Brasil', t: 'br' },
+  { id: 'cn', name: 'China', t: 'cn' },
+];
+
+// Orden cronológico, de más antiguo a más reciente. clue = pista hablada, fact = dato.
+export const ERAS = [
+  { id: 'dino', emoji: '🦖', name: 'Dinosaurios', clue: 'Eran enormes y vivieron mucho antes de que existieran las personas.' },
+  { id: 'pre', emoji: '🔥', name: 'Prehistoria', clue: 'Las personas hacían herramientas de piedra y aprendieron a usar el fuego.' },
+  { id: 'egipto', emoji: '🔺', name: 'Antiguo Egipto', clue: 'Construyeron pirámides, enormes tumbas para sus faraones.' },
+  { id: 'roma', emoji: '🏛️', name: 'Roma', clue: 'Construyeron caminos, puentes y acueductos por todo su imperio.' },
+  { id: 'medieval', emoji: '🏰', name: 'Edad Media', clue: 'Se construyeron muchos castillos con grandes murallas.' },
+  { id: 'espacio', emoji: '🚀', name: 'Viajes al espacio', clue: 'Hace más de sesenta años una persona viajó por primera vez al espacio.' },
+];
+
+export const SYMBOLS = ['🔴', '🔵', '🟡', '🟢', '⭐', '❤️'];
+
+// Pigmentos (pintura): rojo+amarillo=naranja, amarillo+azul=verde, rojo+azul=morado
+export const PAINTS = {
+  red: { name: 'rojo', hex: '#ff6b6b' }, yellow: { name: 'amarillo', hex: '#ffd93d' }, blue: { name: 'azul', hex: '#4d96ff' },
+  orange: { name: 'naranja', hex: '#ff9f45' }, green: { name: 'verde', hex: '#5bc97a' }, purple: { name: 'morado', hex: '#9b6bff' },
+};
+export const MIXES = [
+  { a: 'red', b: 'yellow', res: 'orange' },
+  { a: 'yellow', b: 'blue', res: 'green' },
+  { a: 'red', b: 'blue', res: 'purple' },
+];
+
+export const PLANT_GOOD = [
+  { id: 'sol', emoji: '☀️', name: 'el sol', good: true },
+  { id: 'agua', emoji: '💧', name: 'el agua', good: true },
+];
+export const PLANT_BAD = [
+  { id: 'choco', emoji: '🍫', name: 'el chocolate' },
+  { id: 'osito', emoji: '🧸', name: 'el peluche' },
+  { id: 'pelota', emoji: '⚽', name: 'la pelota' },
+  { id: 'coche', emoji: '🚗', name: 'el coche' },
+];
+
+export const MEMORY_SYMS = ['🐶', '🐱', '🐸', '🦊', '🐼', '🦁', '🐮', '🐰'];
+export const PRAISE = ['¡Muy bien!', '¡Lo has conseguido!', '¡Estupendo!', '¡Genial!', '¡Fantástico!', '¡Muy bien, {n}!', '¡Qué bien lo haces, {n}!', '¡Eso es, {n}!'];
+export const APP_NAME = 'Pipa';
