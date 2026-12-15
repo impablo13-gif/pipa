@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { WORLDS, ACT_INFO, STICKERS, STICKER_EVERY, PRAISE } from './content.js';
-import { useStore, award } from './store.js';
+import { useStore, award, DEFAULT_ROUNDS } from './store.js';
 import { effectiveLevel } from './adapt.js';
 import { speak, sfx, emote } from './audio.js';
-import { HomeBtn, Prompt, CarmenChar, PipaChar, Pipa, go } from './ui.jsx';
+import { HomeBtn, Prompt, CarmenChar, Pipa, go } from './ui.jsx';
 import { ACTS } from './acts.jsx';
 import { S } from './say.js';
 
-const ROUNDS = 5;
+
 let welcomed = false; // la bienvenida se muestra una vez por apertura (y da el primer toque para el audio)
 
 export function Home() {
@@ -19,7 +19,7 @@ export function Home() {
     return (
       <main className="welcome">
         <div className="sun" /><div className="cloud c1" /><div className="cloud c2" />
-        <PipaChar className="hero bob" />
+        <CarmenChar className="welcome-avatar" name={name} />
         <h1>Pipa</h1>
         <p className="sub">Mi pequeño mundo</p>
         <h2>¡Hola, {name}!</h2>
@@ -45,8 +45,8 @@ export function Home() {
         ))}
       </nav>
       <div className="friends">
-        <button className={`pipa-btn${wave ? ' wave' : ''}`} aria-label={`${name}`} onClick={() => { setWave(true); setTimeout(() => setWave(false), 1000); emote('happy'); speak(S.you(name)); }}><CarmenChar /></button>
-        <button className="bubble" onClick={() => speak(hello)} aria-label="Escuchar a Pipa"><span>¿Probamos {sug.emoji}?</span></button>
+        <button className={`pipa-btn${wave ? ' wave' : ''}`} aria-label={'Saludar a ' + name} onClick={() => { setWave(true); setTimeout(() => setWave(false), 1000); emote('happy'); speak(S.you(name)); }}><CarmenChar className="carmen-friend" name={name} /></button>
+        <button className="bubble" onClick={() => speak(hello)} aria-label="Escuchar a Pipa"><span>🔊 Escuchar a Pipa</span></button>
         <Pipa className="bob" onClick={() => { emote('happy'); speak(hello); }} label="Pipa: tócala para saludar" />
       </div>
       <button className="corner l" aria-label="Mis dibujos" onClick={() => go('/gallery')}>🖼️</button>
@@ -57,19 +57,23 @@ export function Home() {
 }
 
 export function World({ id }) {
-  const w = WORLDS.find((x) => x.id === id);
-  if (!w) return <Home />;
+  const world = WORLDS.find((item) => item.id === id);
+  const { bookmarks, acts } = useStore();
+  if (!world) return <Home />;
   return (
-    <main className="world" style={{ '--c': w.color }}>
-      <header className="bar"><HomeBtn /><Prompt say={w.name} show={`${w.emoji} ${w.name}`} /></header>
-      <div className="cards">
-        {w.acts.map((a) => (
-          <button key={a} className="act-card" onClick={() => go(`/a/${a}`)}>
-            <span className="ae">{ACT_INFO[a][1]}</span><b>{ACT_INFO[a][0]}</b>
+    <main className="world" style={{ '--c': world.color }}>
+      <header className="bar"><HomeBtn /><Prompt say={world.name} show={world.emoji + ' ' + world.name} /></header>
+      <nav className="cards" aria-label="Actividades">
+        {world.acts.map((activity) => (
+          <button key={activity} className="act-card" onClick={() => go('/a/' + activity)}>
+            <span className="ae" aria-hidden="true">{ACT_INFO[activity][1]}</span>
+            <b>{ACT_INFO[activity][0]}</b>
+            {bookmarks[activity] > 0 && <small>Continuar cuento</small>}
+            {ACTS[activity] && acts[activity] && <span className="game-growth" aria-label={'Reto ' + (acts[activity].level + 1) + ' de 3'}>{'✦'.repeat(acts[activity].level + 1)}{'·'.repeat(2 - acts[activity].level)}</span>}
           </button>
         ))}
-        {id === 'atelier' && <button className="act-card" onClick={() => go('/gallery')}><span className="ae">🖼️</span><b>Mis dibujos</b></button>}
-      </div>
+        {id === 'atelier' && <button className="act-card" onClick={() => go('/gallery')}><span className="ae" aria-hidden="true">🖼️</span><b>Mis dibujos</b></button>}
+      </nav>
     </main>
   );
 }
@@ -77,19 +81,28 @@ export function World({ id }) {
 export function Activity({ id }) {
   const w = WORLDS.find((x) => x.acts.includes(id));
   const st = useStore();
-  const level = effectiveLevel(st.settings, st.acts[id]);
+  const currentLevel = effectiveLevel(st.settings, st.acts[id]);
+  const [level, setLevel] = useState(currentLevel);
+  const [rounds] = useState(() => st.settings.rounds ?? DEFAULT_ROUNDS);
   const [n, setN] = useState(0);
   const [res, setRes] = useState(null);
   const Comp = ACTS[id];
-  const solved = (r) => setTimeout(() => {
-    const info = award(id, r);
-    sfx.win();
-    const p = S.praise(PRAISE[Math.floor(Math.random() * PRAISE.length)], st.settings.name || 'Carmen');
-    speak(info.sticker !== null ? S.sticker(p) : p);
-    setRes({ ...info, p });
-  }, 800);
+  const completion = useRef(false);
+  const pending = useRef();
+  useEffect(() => () => clearTimeout(pending.current), []);
+  const solved = (result) => {
+    if (completion.current) return;
+    completion.current = true;
+    const info = award(id, result);
+    pending.current = setTimeout(() => {
+      sfx.win();
+      const p = S.praise(PRAISE[Math.floor(Math.random() * PRAISE.length)], st.settings.name || 'Carmen');
+      speak(info.sticker !== null ? S.sticker(p) : p);
+      setRes({ ...info, p, grew: st.settings.difficulty === 'auto' && info.level > level });
+    }, 500);
+  };
   if (!Comp) return <Home />;
-  if (n >= ROUNDS) {
+  if (n >= rounds) {
     return (
       <main className="world end" style={{ '--c': w.color }}>
         <h1>🎉 ¡Has terminado!</h1>
@@ -103,16 +116,17 @@ export function Activity({ id }) {
   }
   return (
     <main className="act" style={{ '--c': w.color }}>
-      <header className="bar"><HomeBtn to={`/w/${w.id}`} /><div className="dots" aria-label={`Ronda ${n + 1} de ${ROUNDS}`}>{Array.from({ length: ROUNDS }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}</div></header>
+      <header className="bar"><HomeBtn to={`/w/${w.id}`} /><div className="activity-progress"><span>Ronda {n + 1} de {rounds}</span><div className="dots" aria-label={`Ronda ${n + 1} de ${rounds}`}>{Array.from({ length: rounds }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}</div></div></header>
       <Comp key={n} level={level} onSolved={solved} />
       <Pipa className="buddy" />
       {res && (
         <div className="modal praise" role="status">
           <div className="card">
             <h1>{res.p}</h1>
+            {res.grew && <p className="level-up">¡El próximo reto crece!</p>}
             <div className="star">⭐</div>
             {res.sticker !== null && <div className="newst">{STICKERS[res.sticker % STICKERS.length][0]}<small>¡Pegatina nueva!</small></div>}
-            <button className="btn go" aria-label="Siguiente" onClick={() => { setRes(null); setN(n + 1); }}>➜</button>
+            <button className="btn go" aria-label="Siguiente" onClick={() => { completion.current = false; setRes(null); setLevel(currentLevel); setN(n + 1); }}>➜</button>
           </div>
         </div>
       )}
@@ -124,8 +138,13 @@ export function Album() {
   const st = useStore();
   const got = Math.floor(st.stars / STICKER_EVERY);
   return (
-    <main className="page">
+    <main className="page album">
       <header className="bar"><HomeBtn /><Prompt say={`Tienes ${st.stars} estrellas y ${Math.min(got, STICKERS.length)} pegatinas.`} show={`⭐ ${st.stars}`} /></header>
+      <section className="collection-heading">
+        <h1>Mi álbum</h1>
+        <p>{Math.min(got, STICKERS.length)} de {STICKERS.length} pegatinas</p>
+        <progress value={Math.min(got, STICKERS.length)} max={STICKERS.length} aria-label="Pegatinas descubiertas" />
+      </section>
       <div className="stickers">
         {STICKERS.map(([e, name], i) => <div key={name} className={`sticker${i < got ? ' got' : ''}`} aria-label={i < got ? name : 'Pegatina por descubrir'}>{i < got ? e : '❔'}</div>)}
       </div>

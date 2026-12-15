@@ -89,21 +89,9 @@ export function Flag({ f }) {
   return <svg className="flag" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Bandera de ${f.name}`}>{body}{f.e && <text x="75" y="64" textAnchor="middle" fontSize="38">{f.e}</text>}<rect width={W} height={H} fill="none" stroke="#0002" strokeWidth="3" /></svg>;
 }
 
-export function CarmenChar({ className = '' }) {
+export function CarmenChar({ className = '', name = 'Carmen' }) {
   return (
-    <svg className={`char carmen ${className}`} viewBox="0 0 120 160" role="img" aria-label="Carmen">
-      <circle cx="22" cy="72" r="14" fill="#6b4226" /><circle cx="98" cy="72" r="14" fill="#6b4226" />
-      <circle cx="22" cy="58" r="6" fill="#ff8fab" /><circle cx="98" cy="58" r="6" fill="#ff8fab" />
-      <circle cx="60" cy="56" r="38" fill="#6b4226" />
-      <path d="M28 150Q30 102 60 100Q90 102 92 150Z" fill="#ff8fab" />
-      <rect x="52" y="86" width="16" height="16" rx="6" fill="#ffe0c2" />
-      <circle cx="60" cy="60" r="30" fill="#ffe0c2" />
-      <path d="M30 52Q60 14 90 52Q60 36 30 52Z" fill="#6b4226" />
-      <g className="eyes"><circle cx="49" cy="62" r="3.6" fill="#3b3552" /><circle cx="71" cy="62" r="3.6" fill="#3b3552" /></g>
-      <circle cx="41" cy="72" r="5" fill="#ff8fab" opacity=".55" /><circle cx="79" cy="72" r="5" fill="#ff8fab" opacity=".55" />
-      <path d="M52 73Q60 81 68 73" stroke="#3b3552" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-      <ellipse cx="26" cy="128" rx="9" ry="14" fill="#ffe0c2" transform="rotate(12 26 128)" /><ellipse cx="94" cy="128" rx="9" ry="14" fill="#ffe0c2" transform="rotate(-12 94 128)" />
-    </svg>
+    <img className={className} src={import.meta.env.BASE_URL + 'carmen-avatar.png'} alt={'Avatar de ' + name} width="104" height="104" />
   );
 }
 

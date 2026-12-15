@@ -3,10 +3,11 @@ import { HomeBtn, Prompt, Gate, go } from './ui.jsx';
 import { award, saveDrawing, listDrawings, deleteDrawing } from './store.js';
 import { speak, sfx } from './audio.js';
 import { S } from './say.js';
-import { CATS, DRAWINGS, drawOutline, floodFill } from './drawings.js';
+import { CATS, DRAWINGS, DRAWING_DETAILS, drawingDetail, drawOutline, floodFill } from './drawings.js';
 
 const W = 1200, H = 800;
 const COLORS = ['#3b3552', '#ff6b6b', '#ff9f45', '#ffd93d', '#5bc97a', '#4d96ff', '#9b6bff', '#ff8fab', '#8d5a3b', '#ffffff', '#b5ead7', '#7fdbff', '#c3a6ff', '#f4a261', '#2a9d8f', '#bdbdbd'];
+const COLOR_NAMES = ['Tinta', 'Rojo', 'Naranja', 'Amarillo', 'Verde', 'Azul', 'Violeta', 'Rosa', 'Marrón', 'Blanco', 'Menta', 'Celeste', 'Lila', 'Melocotón', 'Verde azulado', 'Gris'];
 const SIZES = [6, 16, 34];
 const FILL = ['fill', '🪣', 'Rellenar'];
 const TOOLS = [['pencil', '✏️', 'Lápiz'], ['marker', '🖊️', 'Rotulador'], ['brush', '🖌️', 'Pincel'], ['eraser', '🧽', 'Goma'], ['stamp', '⭐', 'Sellos']];
@@ -40,24 +41,36 @@ function paint(g, o) {
 function Thumb({ d, on, pick }) {
   const ref = useRef();
   useEffect(() => { const g = ref.current.getContext('2d'); g.clearRect(0, 0, 240, 160); g.save(); g.scale(0.2, 0.2); drawOutline(g, d.id, 16); g.restore(); }, [d.id]);
-  return <button className={`thumbd${on ? ' on' : ''}`} aria-label={d.name} onClick={pick}><canvas ref={ref} width={240} height={160} /></button>;
+  return <button className={`thumbd${on ? ' on' : ''}`} aria-label={d.name} onClick={pick}><canvas ref={ref} width={240} height={160} /><span>{d.name}</span></button>;
 }
 
 export function Atelier({ mode }) {
   const color = mode === 'colorear';
   const [tool, setTool] = useState(color ? 'fill' : 'marker');
   const toolList = [FILL, ...TOOLS];
-  const [cat, setCat] = useState('animales');
+  const [cat, setCat] = useState('escenas');
+  const [detail, setDetail] = useState('');
   const [pick, setPick] = useState(false);
   const [col, setCol] = useState(COLORS[1]);
   const [size, setSize] = useState(1);
   const [stamp, setStamp] = useState('⭐');
-  const [tpl, setTpl] = useState('flor');
+  const [tpl, setTpl] = useState('bosque-pipa');
   const [n, setN] = useState(0);
+  const [canRedo, setCanRedo] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const bgRef = useRef(), drawRef = useRef(), outRef = useRef();
   const ops = useRef([]);
   const cur = useRef(null);
+  const redoOps = useRef([]);
+  const drafts = useRef(new Map());
+  const saved = useRef(null);
+
+  function record(operation) {
+    ops.current.push(operation);
+    redoOps.current = [];
+    setCanRedo(false);
+  }
 
   const redraw = () => { const g = drawRef.current.getContext('2d'); g.clearRect(0, 0, W, H); ops.current.forEach((o) => paint(g, o)); setN(ops.current.length); };
   useEffect(() => { const g = bgRef.current.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); }, []); // hoja en blanco
@@ -72,12 +85,12 @@ export function Atelier({ mode }) {
       let walls = outRef.current; // colorear: la línea del dibujo; lienzo libre: lo que ha trazado ella (sin rellenos)
       if (!color) { walls = document.createElement('canvas'); walls.width = W; walls.height = H; const wg = walls.getContext('2d'); ops.current.forEach((o) => o.t !== 'fill' && paint(wg, o)); }
       const img = floodFill(walls.getContext('2d').getImageData(0, 0, W, H).data, W, H, x, y, rgb);
-      if (img) { ops.current.push({ t: 'fill', img }); sfx.pop(); redraw(); }
+      if (img) { record({ t: 'fill', img }); sfx.pop(); redraw(); }
       return;
     }
-    if (tool === 'stamp') { ops.current.push({ t: 'stamp', k: stamp, x, y, w: SIZES[size], c: col }); sfx.pop(); redraw(); return; }
+    if (tool === 'stamp') { record({ t: 'stamp', k: stamp, x, y, w: SIZES[size], c: col }); sfx.pop(); redraw(); return; }
     cur.current = { t: 'stroke', tool, c: col, w: tool === 'eraser' ? SIZES[size] * 1.6 : SIZES[size] * (tool === 'pencil' ? 0.5 : 1), p: [[x, y]] };
-    ops.current.push(cur.current);
+    record(cur.current);
     redraw();
   };
   const move = (e) => {
@@ -89,13 +102,47 @@ export function Atelier({ mode }) {
     redraw();
   };
   const up = () => { cur.current = null; };
-  const undo = () => { ops.current.pop(); redraw(); };
-  const clear = () => { ops.current.push({ t: 'clear' }); redraw(); };
+  const undo = () => {
+    if (!ops.current.length) return;
+    redoOps.current.push(ops.current.pop());
+    setCanRedo(true);
+    redraw();
+  };
+  const redo = () => {
+    if (!redoOps.current.length) return;
+    ops.current.push(redoOps.current.pop());
+    setCanRedo(redoOps.current.length > 0);
+    redraw();
+  };
+  const clear = () => { record({ t: 'clear' }); redraw(); };
+  const catalog = DRAWINGS.filter((drawing) => (!cat || drawing.cat === cat) && (!detail || drawingDetail(drawing) === detail));
+
+  const chooseTemplate = (id) => {
+    if (id !== tpl) {
+      drafts.current.set(tpl, { operations: ops.current, redo: redoOps.current });
+      const draft = drafts.current.get(id);
+      ops.current = draft?.operations ?? [];
+      redoOps.current = draft?.redo ?? [];
+      setCanRedo(redoOps.current.length > 0);
+      setTpl(id);
+      redraw();
+    }
+    setPick(false);
+  };
   const save = async () => {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
     [bgRef, drawRef, outRef].forEach((r) => g.drawImage(r.current, 0, 0));
-    try { await saveDrawing(c.toDataURL('image/png')); } catch { setMsg('No se pudo guardar'); return; }
+    const image = c.toDataURL('image/png');
+    if (image === saved.current) { setMsg('Este dibujo ya está guardado.'); return; }
+    setSaving(true);
+    try {
+      await saveDrawing(image);
+      saved.current = image;
+    } catch {
+      setMsg('No se pudo guardar.');
+      return;
+    } finally { setSaving(false); }
     const { stars } = award(null);
     sfx.win(); speak(S.saved); setMsg(`¡Guardado! ⭐ ${stars}`);
     setTimeout(() => setMsg(''), 2500);
@@ -107,13 +154,14 @@ export function Atelier({ mode }) {
         <HomeBtn to="/w/atelier" />
         <Prompt say={color ? S.color : S.free} show={color ? 'Colorear' : 'Lienzo libre'} />
         <button className="round-btn" aria-label="Deshacer" disabled={!n} onClick={undo}>↩️</button>
+        <button className="round-btn" aria-label="Rehacer" disabled={!canRedo} onClick={redo}>↪️</button>
         <button className="round-btn" aria-label="Hoja nueva" disabled={!n} onClick={clear}>🗑️</button>
-        <button className="round-btn go" aria-label="Guardar dibujo" onClick={save}>💾</button>
+        <button className="round-btn go" aria-label="Guardar dibujo" disabled={saving} onClick={save}>💾</button>
       </header>
       <div className="easel">
         <div className="tools" role="toolbar" aria-label="Herramientas">
           {toolList.map(([k, e, name]) => <button key={k} className={`tool${tool === k ? ' on' : ''}`} aria-label={name} aria-pressed={tool === k} onClick={() => setTool(k)}>{e}</button>)}
-          {SIZES.map((s, i) => <button key={s} className={`tool${size === i ? ' on' : ''}`} aria-label={`Grosor ${i + 1}`} onClick={() => setSize(i)}><i className="dot" style={{ width: 8 + i * 8, height: 8 + i * 8 }} /></button>)}
+          {SIZES.map((s, i) => <button key={s} className={`tool${size === i ? ' on' : ''}`} aria-label={`Grosor ${i + 1}`} aria-pressed={size === i} onClick={() => setSize(i)}><i className="dot" style={{ width: 8 + i * 8, height: 8 + i * 8 }} /></button>)}
         </div>
         <div className="paper" style={{ aspectRatio: `${W}/${H}` }}>
           <canvas ref={bgRef} width={W} height={H} />
@@ -123,20 +171,31 @@ export function Atelier({ mode }) {
         </div>
         <div className="side">
           <div className="palette" role="group" aria-label="Colores">
-            {COLORS.map((c) => <button key={c} className={`sw${col === c ? ' on' : ''}`} style={{ background: c }} aria-label={`Color ${c}`} onClick={() => { setCol(c); if (tool === 'eraser') setTool('marker'); }} />)}
+            {COLORS.map((c, i) => <button key={c} className={`sw${col === c ? ' on' : ''}`} style={{ background: c }} aria-label={COLOR_NAMES[i]} aria-pressed={col === c} onClick={() => { setCol(c); if (tool === 'eraser') setTool('marker'); }} />)}
           </div>
           {tool === 'stamp' && <div className="stamps">{STAMPS.map((s) => <button key={s} className={`tool${stamp === s ? ' on' : ''}`} onClick={() => setStamp(s)} aria-label={`Sello ${s}`}>{s}</button>)}</div>}
           {color ? (
-            <button className="chip on" onClick={() => setPick(true)}>📚 Dibujos</button>
+            <button className="chip" onClick={() => setPick(true)}>Elegir lámina</button>
           ) : null}
         </div>
       </div>
       {pick && (
         <div className="modal" onClick={() => setPick(false)}>
-          <div className="card picker" onClick={(e) => e.stopPropagation()}>
-            <div className="stamps cats">{CATS.map((c) => <button key={c.id} className={`chip${cat === c.id ? ' on' : ''}`} onClick={() => setCat(c.id)}>{c.icon} {c.name}</button>)}</div>
-            <div className="catalog">{DRAWINGS.filter((d) => d.cat === cat).map((d) => <Thumb key={d.id} d={d} on={tpl === d.id} pick={() => { setTpl(d.id); ops.current = []; redraw(); setPick(false); }} />)}</div>
-            <button className="btn ghost" onClick={() => setPick(false)}>Cerrar</button>
+          <div className="card picker" role="dialog" aria-modal="true" aria-label="Elegir lámina" onClick={(e) => e.stopPropagation()}>
+            <h2>Elige una lámina</h2><div className="stamps cats" role="group" aria-label="Temas"><button className="chip" aria-pressed={!cat} onClick={() => setCat('')}>Todas</button>{CATS.map((c) => <button key={c.id} className={`chip${cat === c.id ? ' on' : ''}`} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.icon} {c.name}</button>)}</div>
+            <div className="stamps cats" role="group" aria-label="Detalle de la lámina">
+              <button className="chip" aria-pressed={!detail} onClick={() => setDetail('')}>Cualquier detalle</button>
+              {DRAWING_DETAILS.map(([id, label]) => <button key={id} className="chip" aria-pressed={detail === id} onClick={() => setDetail(id)}>{label}</button>)}
+            </div>
+            <p className="catalog-count" aria-live="polite">{catalog.length ? catalog.length + ' láminas' : 'No hay láminas con esa combinación.'}</p>
+            <div className="catalog">{catalog.map((d) => <Thumb key={d.id} d={d} on={tpl === d.id} pick={() => chooseTemplate(d.id)} />)}</div>
+            <div className="row">
+              <button className="btn" disabled={!catalog.length} onClick={() => {
+                const choices = catalog.length > 1 ? catalog.filter((drawing) => drawing.id !== tpl) : catalog;
+                chooseTemplate(choices[Math.floor(Math.random() * choices.length)].id);
+              }}>Sorpréndeme</button>
+              <button className="btn ghost" onClick={() => setPick(false)}>Cerrar</button>
+            </div>
           </div>
         </div>
       )}
@@ -153,9 +212,9 @@ export function Gallery() {
   return (
     <main className="page">
       <header className="bar"><HomeBtn /><Prompt say={S.gallery} show="Mis dibujos" /></header>
-      {list && !list.length && <p className="empty">🖼️ Aún no hay dibujos. ¡Ve al Atelier y guarda el primero!</p>}
+      {list && !list.length && <section className="gallery-empty"><h1>Mis dibujos</h1><p>Tus dibujos guardados aparecerán aquí.</p><a className="primary-link" href="#/a/libre">Crear un dibujo</a></section>}
       <div className="gallery">
-        {list?.map((d) => <button key={d.id} className="thumb" onClick={() => setView(d)} aria-label="Ver dibujo"><img src={d.data} alt="Dibujo de Carmen" /></button>)}
+        {list?.map((d) => <button key={d.id} className="thumb" onClick={() => setView(d)} aria-label={`Ver dibujo del ${new Date(d.created).toLocaleDateString('es-ES')}`}><img src={d.data} alt="" /><small>{new Date(d.created).toLocaleDateString('es-ES')}</small></button>)}
       </div>
       {view && (
         <div className="modal" onClick={() => setView(null)}>
@@ -163,6 +222,7 @@ export function Gallery() {
             <img src={view.data} alt="Dibujo de Carmen" />
             <div className="row">
               <button className="btn ghost" onClick={() => setView(null)}>Cerrar</button>
+              <a className="btn" download={`pipa-dibujo-${view.id}.png`} href={view.data}>Descargar PNG</a>
               <button className="btn danger" onClick={() => setAsk(view)} aria-label="Eliminar (solo adultos)">🗑️ Eliminar</button>
             </div>
           </div>

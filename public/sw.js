@@ -1,26 +1,68 @@
-// Offline: en la instalación precarga index.html y todos sus recursos hasheados (js/css/iconos),
-// así funciona sin conexión ya desde la primera visita. Después: red primero, caché de respaldo.
-const V = 'pipa-v3';
-self.addEventListener('install', (e) => {
-  e.waitUntil((async () => {
-    const c = await caches.open(V);
-    const html = await (await fetch('./index.html', { cache: 'reload' })).text();
-    const found = [...html.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)].map((m) => m[1]);
-    const idx = await fetch('./voice/index.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-    const clips = Object.keys(idx).map((k) => `./voice/${k}.mp3`);
-    await c.addAll([...new Set(['./', './index.html', './icon-192.png', './icon-512.png', './voice/index.json', ...found, ...clips])].filter((u) => u !== './voice/index.json' || clips.length));
+/* La compilación sustituye el identificador de esta caché por el del paquete. */
+const SCOPE = self.registration.scope;
+const CACHE_PREFIX = 'pipa-offline:' + SCOPE + ':';
+const CACHE = CACHE_PREFIX + '__VERSION__';
+const url = (path) => new URL(path, SCOPE).href;
+const PAGE = url('index.html');
+const BASE = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'carmen-avatar.png'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const page = await fetch(PAGE, { cache: 'reload' });
+    if (!page.ok) throw new Error('No se pudo preparar Pipa sin conexión');
+    const html = await page.clone().text();
+    const assets = [...html.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)].map((match) => match[1]);
+    await cache.put(PAGE, page);
+    await cache.addAll([...new Set([...BASE, ...assets].map(url))]);
+
+    const voiceUrl = url('voice/index.json');
+    const voiceResponse = await fetch(voiceUrl, { cache: 'reload' });
+    if (voiceResponse.ok && /json/i.test(voiceResponse.headers.get('Content-Type') || '')) {
+      const index = await voiceResponse.clone().json();
+      const clips = Object.entries(index).filter(([key]) => /^[\w-]+$/.test(key));
+      const available = {};
+      for (let offset = 0; offset < clips.length; offset += 16) {
+        await Promise.allSettled(clips.slice(offset, offset + 16).map(async ([key, phrase]) => {
+          const clipUrl = url('voice/' + key + '.mp3');
+          const clip = await fetch(clipUrl, { cache: 'reload' });
+          if (!clip.ok || !/^audio\//i.test(clip.headers.get('Content-Type') || '')) return;
+          await cache.put(clipUrl, clip);
+          available[key] = phrase;
+        }));
+      }
+      await cache.put(voiceUrl, new Response(JSON.stringify(available), {
+        headers: { 'Content-Type': 'application/json' },
+      }));
+    }
+
     await self.skipWaiting();
   })());
 });
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter((name) => name !== CACHE && (name.startsWith(CACHE_PREFIX) || /^pipa-(build-|v\d)/.test(name))).map((name) => caches.delete(name)));
+    await self.clients.claim();
+  })());
 });
-self.addEventListener('fetch', (e) => {
-  const r = e.request;
-  if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
-  e.respondWith(
-    fetch(r)
-      .then((res) => { if (res.ok) { const cp = res.clone(); caches.open(V).then((c) => c.put(r, cp)); } return res; })
-      .catch(() => caches.match(r, { ignoreSearch: true }).then((m) => m || caches.match('./index.html')))
-  );
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET' || !request.url.startsWith(SCOPE)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    if (request.mode === 'navigate' && [SCOPE, PAGE].includes(request.url.split('?')[0])) {
+      const page = await cache.match(PAGE);
+      return page || fetch(request);
+    }
+    const asset = await cache.match(request, { ignoreSearch: true });
+    if (asset) return asset;
+    try {
+      return await fetch(request);
+    } catch {
+      return Response.error();
+    }
+  })());
 });

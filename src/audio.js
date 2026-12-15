@@ -3,8 +3,8 @@
 import { useSyncExternalStore } from 'react';
 import { hash } from './say.js';
 
-const prefs = { voice: true, sound: true, volume: 0.8, voiceName: '', recorded: true };
-export const setAudio = (s) => Object.assign(prefs, { voice: s.voice, sound: s.sound, volume: s.volume, voiceName: s.voiceName || '', recorded: s.recorded !== false });
+const prefs = { voice: true, sound: true, volume: 0.8, voiceName: '', recorded: true, voiceAccent: 'spain', voiceRate: 1.08 };
+export const setAudio = (s) => Object.assign(prefs, { voice: s.voice, sound: s.sound, volume: s.volume, voiceName: s.voiceName || '', recorded: s.recorded !== false, voiceAccent: s.voiceAccent || 'spain', voiceRate: s.voiceRate ?? 1.08 });
 
 let ui = { speaking: false, mood: 'idle' };
 const subs = new Set();
@@ -35,6 +35,7 @@ function tone(freqs, dur = 0.12) {
   });
 }
 export const sfx = {
+  note: (frequency) => tone([frequency], 0.18),
   good: () => { emote('happy'); tone([523, 659]); },
   soft: () => { emote('oops'); tone([330], 0.18); },
   pop: () => tone([700], 0.07),
@@ -45,10 +46,15 @@ export const sfx = {
 const hasSS = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
 export const localVoices = () => (hasSS() ? speechSynthesis.getVoices().filter((v) => /^es/i.test(v.lang) && v.localService) : []);
 const WARM = /natural|laura|helena|elvira|elena|paulina|sabina|m[oó]nica|luc[ií]a|marta/i;
-export function pickVoice() {
+export function pickVoice(accent = prefs.voiceAccent) {
   const vs = localVoices();
-  return vs.find((v) => v.name === prefs.voiceName) || vs.find((v) => /natural/i.test(v.name)) ||
-    vs.find((v) => /es-ES/i.test(v.lang) && WARM.test(v.name)) || vs.find((v) => /es-ES/i.test(v.lang)) || vs[0];
+  const preferred = vs.find((voice) => voice.name === prefs.voiceName);
+  const fromSpain = vs.filter((voice) => voice.lang.toLowerCase() === 'es-es');
+  const choices = accent === 'spain' && fromSpain.length ? fromSpain : vs;
+  return (choices.includes(preferred) ? preferred : undefined)
+    || choices.find((voice) => /natural/i.test(voice.name))
+    || choices.find((voice) => WARM.test(voice.name))
+    || choices[0];
 }
 if (hasSS()) speechSynthesis.getVoices(); // precalienta la lista de voces
 
@@ -71,7 +77,9 @@ async function playClip(text, my) {
     player?.pause();
     const a = new Audio(blobs.get(k));
     a.volume = prefs.volume;
-    a.onplaying = () => upd({ speaking: true });
+    a.playbackRate = prefs.voiceRate;
+    a.preservesPitch = true;
+    a.onplaying = () => { if (my === seq) upd({ speaking: true }); };
     a.onended = a.onerror = () => { if (my === seq) upd({ speaking: false }); };
     player = a;
     await a.play();
@@ -79,33 +87,38 @@ async function playClip(text, my) {
   } catch { return false; }
 }
 
-function systemVoice(text, my) {
-  if (!hasSS()) return;
-  const ss = speechSynthesis;
-  ss.cancel();
-  const v = pickVoice();
-  // Frase a frase, con entonación propia: la pregunta sube, la exclamación se alegra, el resto baja.
-  // Hablar todo de un tirón con un único tono es lo que más suena a robot.
-  const parts = text.match(/[^.!?¡¿]+[.!?]*/g)?.map((s) => s.trim()).filter((s) => /\p{L}/u.test(s)) || [text];
-  parts.forEach((t, i) => {
-    const u = new SpeechSynthesisUtterance(t);
-    if (v) u.voice = v;
-    u.lang = v?.lang || 'es-ES';
-    u.rate = /\?$/.test(t) ? 0.9 : /!$/.test(t) ? 0.95 : 0.86; // pausada y cálida
-    u.pitch = /\?$/.test(t) ? 1.28 : /!$/.test(t) ? 1.22 : 1.08 + (i % 2) * 0.04;
-    u.volume = prefs.volume;
-    if (i === 0) u.onstart = () => upd({ speaking: true });
-    if (i === parts.length - 1) u.onend = u.onerror = () => { if (my === seq) upd({ speaking: false }); };
-    ss.speak(u);
-  });
+function systemVoice(text, my, voice = pickVoice()) {
+  if (!hasSS() || !voice) return;
+  const phrase = text.trim().replace(/\s+/gu, ' ');
+  if (!phrase) return;
+  const utterance = new SpeechSynthesisUtterance(phrase);
+  utterance.voice = voice;
+  utterance.lang = voice.lang;
+  utterance.rate = prefs.voiceRate;
+  utterance.pitch = phrase.includes('¿') ? 1.12 : phrase.includes('¡') ? 1.09 : 1.03;
+  utterance.volume = prefs.volume;
+  utterance.onstart = () => { if (my === seq) upd({ speaking: true }); };
+  utterance.onend = utterance.onerror = () => { if (my === seq) upd({ speaking: false }); };
+  speechSynthesis.speak(utterance);
+}
+
+export function stopSpeech() {
+  seq += 1;
+  player?.pause();
+  if (hasSS()) speechSynthesis.cancel();
+  if (ui.speaking) upd({ speaking: false });
 }
 
 export function speak(text) {
   last = text;
+  stopSpeech();
   if (!prefs.voice) return;
-  const my = ++seq;
-  player?.pause();
-  if (hasSS()) speechSynthesis.cancel();
-  playClip(text, my).then((ok) => { if (!ok && my === seq) systemVoice(text, my); });
+  const my = seq;
+  const voice = pickVoice();
+  if (prefs.voiceAccent === 'spain' && voice?.lang.toLowerCase() === 'es-es') {
+    systemVoice(text, my, voice);
+    return;
+  }
+  playClip(text, my).then((ok) => { if (!ok && my === seq) systemVoice(text, my, voice); });
 }
 export const repeat = () => last && speak(last);

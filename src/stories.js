@@ -54,6 +54,28 @@ export const STORIES = [
     { art: ['🦗', '🐜', '🚪'], bg: 'snow', text: 'La cigarra llamó a la puerta de la hormiga.', act: { type: 'choice', ask: '¿Qué crees que hizo la hormiga?', opts: [['🤝', 'la ayudó'], ['🚪', 'cerró la puerta']], right: 0, yes: 'Sí, la hormiga era buena y la ayudó.' } },
     { art: ['🦗', '🐜', '🍲'], bg: 'house', text: 'La hormiga compartió su comida con la cigarra. La cigarra prometió trabajar más el próximo verano, y cantó una canción preciosa para darle las gracias.' },
   ] },
+
+  { id: 'semilla-pipa', title: 'Pipa y la semilla dormida', emoji: '🌱', color: '#d8efcf', pages: [
+    { art: ['🦉', '🌰'], bg: 'meadow', text: 'Una mañana, Pipa encontró una semilla junto al camino. La guardó con cuidado entre sus alas.' },
+    { art: ['🦉', '🪴', '🌰'], bg: 'meadow', text: 'Pipa preparó una maceta con tierra blandita. Allí podría dormir la semilla.', act: { type: 'tap', who: 2, n: 1, ask: 'Toca la semilla para plantarla.', done: 'Así. Ya está calentita bajo la tierra.', fx: '🌱' } },
+    { art: ['🪴', '💧', '🧸'], bg: 'meadow', text: 'Pasaron dos días. La tierra se puso sequita. Pipa miró a su alrededor.', act: { type: 'choice', ask: '¿Con qué podemos regar la tierra?', opts: [['💧', 'agua'], ['🧸', 'peluche']], right: 0, yes: 'Con un poquito de agua. Muy bien.' } },
+    { art: ['🌱', '☀️', '🦉'], bg: 'meadow', text: 'Un día asomó un tallo diminuto. Era tan pequeño que Pipa se agachó para saludarlo.' },
+    { art: ['🌻', '🐝', '🦉'], bg: 'meadow', text: 'Cuando llegó el verano, la planta abrió una flor enorme. Pipa sonrió al ver que una semilla tan pequeña podía alegrar todo el jardín.' },
+  ] },
+  { id: 'luz-faro', title: 'La luz del faro', emoji: '⛵', color: '#d4edff', pages: [
+    { art: ['⛵', '🌊', '🌆'], bg: 'water', text: 'Lola iba en su pequeño barco. El cielo se hacía oscuro y la orilla quedaba lejos.' },
+    { art: ['⛵', '☁️', '🪨'], bg: 'dusk', text: 'Se levantó la niebla. Lola bajó la vela y esperó para encontrar un camino seguro.' },
+    { art: ['🏠', '🔦', '⛵'], bg: 'dusk', text: 'Desde el faro, el abuelo vio una sombra entre las olas y encendió su lámpara.', act: { type: 'tap', who: 1, n: 2, ask: 'Toca la luz dos veces para enviar una señal.', done: 'Un destello y otro. Lola ya puede ver la señal.', fx: '✨' } },
+    { art: ['⛵', '💡', '🌙'], bg: 'water', text: 'La luz del faro le mostró dónde estaba la costa. Lola se acercó despacio, lejos de las rocas.' },
+    { art: ['🫂', '🏠', '⭐'], bg: 'house', text: 'Al llegar al puerto, Lola abrazó al abuelo. Desde aquella noche, cada vez que veía el faro, recordaba que una luz pequeña también puede guiar.' },
+  ] },
+  { id: 'orquesta-bosque', title: 'La orquesta del bosque', emoji: '🥁', color: '#f5e1c2', pages: [
+    { art: ['🦉', '🐸', '🦊'], bg: 'forest', text: 'Los animales querían dar un concierto. La rana iba deprisa, el zorro tocaba muy fuerte y nadie oía al erizo.' },
+    { art: ['🦔', '🥁', '🦉'], bg: 'forest', text: 'Pipa levantó un ala y el bosque quedó en silencio. El erizo probó su tambor, suave y despacito.', act: { type: 'tap', who: 1, n: 3, ask: 'Toca el tambor tres veces para marcar el ritmo.', done: 'Uno, dos y tres. Ahora sí podemos tocar juntos.', fx: '🎵' } },
+    { art: ['🐸', '🦊', '🦔'], bg: 'forest', text: 'La rana esperó al erizo y el zorro bajó el volumen. Cada animal tuvo su turno para tocar.' },
+    { art: ['🎵', '👂', '🕺'], bg: 'meadow', text: 'Pipa preguntó qué había ayudado a la orquesta.', act: { type: 'choice', ask: '¿Qué hicieron para tocar juntos?', opts: [['👂', 'escucharse'], ['📢', 'hacer más ruido']], right: 0, yes: 'Eso es. Se escucharon unos a otros.' } },
+    { art: ['🦉', '🌙', '🎶'], bg: 'dusk', text: 'El concierto acabó cuando salió la luna. El bosque siguió escuchando, y esta vez se oía hasta el viento entre las hojas.' },
+  ] },
 ];
 
 export const pageSay = (p) => (p.act ? `${p.text} ${p.act.ask}` : p.text);

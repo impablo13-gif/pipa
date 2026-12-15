@@ -4,7 +4,8 @@ import { Choice, Flag, Prompt, useTry } from './ui.jsx';
 import { speak, sfx } from './audio.js';
 import { PAINTS, WORDS } from './content.js';
 import { S } from './say.js';
-import { Ubica } from './Atlas.jsx';
+import { EXTRA_ACTS } from './ExtraGames.jsx';
+import { Ubica, Encuentra } from './Atlas.jsx';
 import { animalRound, flagRound, sumRound, patternRound, mixRound, mixOf, eraOrderRound, eraClueRound, appleRound, plantRound } from './gen.js';
 
 const once = (f, level) => useState(() => f(level))[0];
@@ -226,4 +227,4 @@ export function Serie({ level, onSolved }) {
   );
 }
 
-export const ACTS = { ubica: Ubica, animales: Animales, banderas: Banderas, manzanas: Manzanas, sumas: Sumas, orden: Orden, epoca: Epoca, planta: Planta, colores: Colores, memoria: Memoria, serie: Serie };
+export const ACTS = { ...EXTRA_ACTS, encuentra: Encuentra, ubica: Ubica, animales: Animales, banderas: Banderas, manzanas: Manzanas, sumas: Sumas, orden: Orden, epoca: Epoca, planta: Planta, colores: Colores, memoria: Memoria, serie: Serie };

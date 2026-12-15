@@ -1,3 +1,5 @@
+import { shuffle } from './gen.js';
+
 // Mapa del mundo dibujado a mano (formas simplificadas, propias) + países con sus cosas típicas.
 // Coordenadas en grados [lon, lat]; se proyectan a un lienzo de 1000×500.
 export const proj = ([lon, lat]) => [Math.round(((lon + 180) / 360) * 1000), Math.round(((85 - lat) / 175) * 500)];
@@ -84,4 +86,18 @@ export function ubicaRound(level, r = Math.random) {
   const other = shuf([...new Set(PLACES.map((p) => p.cont))].filter((c) => c !== place.cont));
   const extra = other.slice(0, level === 0 ? 2 : 4).map((c) => pick(PLACES.filter((p) => p.cont === c)));
   return { place, thing: pick(place.things), pins: shuf([place, ...extra]), view: null };
+}
+
+const MAP_REGIONS = [
+  ['es', 'fr', 'it', 'de', 'ie', 'gb', 'nl', 'ru'],
+  ['ca', 'us', 'mx', 'pe', 'br', 'ar'],
+  ['in', 'cn', 'jp'],
+];
+
+export function mapSearchRound(level, r = Math.random) {
+  const regions = MAP_REGIONS.map((ids) => ids.map((id) => PLACES.find((place) => place.id === id)));
+  const region = shuffle(regions.filter((places) => places.length >= level + 2), r)[0];
+  const pins = shuffle(region, r).slice(0, level + 2);
+  const target = pins[0];
+  return { target, pins: shuffle(pins, r), view: target.cont, guided: level === 0 };
 }

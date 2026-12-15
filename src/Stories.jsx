@@ -1,7 +1,7 @@
 // Cuentos narrados e interactivos: Pipa lee cada página (las palabras se iluminan) y la niña toca, elige y ayuda.
 import { useEffect, useState } from 'react';
 import { STORIES, pageSay } from './stories.js';
-import { award } from './store.js';
+import { award, bookmarkStory, useStore } from './store.js';
 import { HomeBtn, Pipa, go } from './ui.jsx';
 import { speak, sfx, emote, useUi } from './audio.js';
 import { S } from './say.js';
@@ -68,18 +68,26 @@ function Page({ p, onSolved }) {
 
 export function Story({ id }) {
   const s = STORIES.find((x) => x.id === id);
-  const [i, setI] = useState(0);
+  const { bookmarks } = useStore();
+  const [i, setI] = useState(() => Math.min(bookmarks[id] ?? 0, (s?.pages.length ?? 1) - 1));
   const [end, setEnd] = useState(null);
   const [ready, setReady] = useState(false);
   if (!s) return null;
   const p = s.pages[i];
   const last = i === s.pages.length - 1;
+  const goToPage = (page) => {
+    setReady(false);
+    setI(page);
+    bookmarkStory(id, page);
+  };
   const next = () => {
-    if (!last) { setReady(false); setI(i + 1); return; }
+    if (end) return;
+    if (!last) { goToPage(i + 1); return; }
+    bookmarkStory(id, 0);
     const info = award(s.id, { clean: true, mistakes: 0, hints: 0 });
     sfx.win(); speak(S.storyEnd); setEnd(info);
   };
-  const again = () => { setEnd(null); setReady(false); setI(0); };
+  const again = () => { setEnd(null); goToPage(0); };
   return (
     <main className={`story bg-${p.bg}`} style={{ '--c': s.color }}>
       <header className="bar">
@@ -89,7 +97,8 @@ export function Story({ id }) {
       </header>
       <Page key={`${s.id}${i}`} p={p} onSolved={() => setReady(true)} />
       <footer className="snav">
-        <button className="round-btn" aria-label="Página anterior" disabled={i === 0} onClick={() => { setReady(false); setI(i - 1); }}>⬅️</button>
+        <span className="story-page-count">{i + 1} / {s.pages.length}</span>
+        <button className="round-btn" aria-label="Página anterior" disabled={i === 0} onClick={() => goToPage(i - 1)}>⬅️</button>
         <button className="round-btn" aria-label="Escuchar otra vez" onClick={() => speak(pageSay(p))}>🔊</button>
         <button className={`btn go${ready || !p.act ? ' pulse' : ''}`} aria-label={last ? 'Terminar' : 'Siguiente página'} onClick={next}>{last ? '🎉' : '➜'}</button>
       </footer>
