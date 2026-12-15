@@ -6,7 +6,7 @@ import { ACT_INFO, STICKER_EVERY } from './content.js';
 
 export const ROUND_OPTIONS = [3, 5, 8];
 export const DEFAULT_ROUNDS = 5;
-const DEFAULT = { v: 1, settings: { name: 'Carmen', voiceName: '', recorded: true, voiceAccent: 'spain', voiceRate: 1.08, reduceMotion: false, rounds: DEFAULT_ROUNDS, voice: true, sound: true, volume: 0.8, difficulty: 'auto' }, stars: 0, acts: {}, bookmarks: {}, recent: null };
+const DEFAULT = { v: 1, settings: { name: 'Carmen', voiceName: '', recorded: true, voiceAccent: 'spain', voiceRate: 1.08, voiceTone: 'sweet', pipaTips: true, reduceMotion: false, rounds: DEFAULT_ROUNDS, voice: true, sound: true, volume: 0.8, difficulty: 'auto' }, stars: 0, acts: {}, bookmarks: {}, recent: null };
 let state = DEFAULT;
 let ready = false;
 const subs = new Set();

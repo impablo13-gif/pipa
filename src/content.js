@@ -13,7 +13,7 @@ export const WORLDS = [
   { id: 'geo', name: 'La vuelta al mundo', emoji: '🗺️', color: '#cfe8ff', acts: ['atlas', 'encuentra', 'ubica', 'paisajes', 'animales', 'banderas'] },
   { id: 'num', name: 'El bosque de los números', emoji: '🌳', color: '#cdeedd', acts: ['manzanas', 'compara', 'faltante', 'sumas'] },
   { id: 'time', name: 'La máquina del tiempo', emoji: '⏳', color: '#fff1b8', acts: ['linea', 'rutina', 'inventos', 'orden', 'epoca'] },
-  { id: 'lab', name: 'El laboratorio de las maravillas', emoji: '🔬', color: '#e3d7ff', acts: ['planta', 'colores', 'materiales', 'sentidos'] },
+  { id: 'lab', name: 'El laboratorio de las maravillas', emoji: '🔬', color: '#e3d7ff', acts: ['planta', 'cuidados', 'colores', 'materiales', 'sentidos'] },
   { id: 'puz', name: 'La isla de los acertijos', emoji: '🧩', color: '#c9f0ef', acts: ['memoria', 'serie', 'intruso', 'eco'] },
 ];
 
@@ -32,7 +32,7 @@ export const ACT_INFO = {
   animales: ['¿Dónde vive?', '🦁'], banderas: ['Banderas', '🚩'],
   manzanas: ['Recoge manzanas', '🍎'], sumas: ['Más y menos', '➕'],
   orden: ['Ordena el tiempo', '🦖'], epoca: ['¿De qué época?', '🏰'],
-  planta: ['La planta', '🌱'], colores: ['Mezcla colores', '🎨'],
+  planta: ['Cuida el huerto', '🌱'], cuidados: ['Cuida a los animales', '🐾'], colores: ['Mezcla colores', '🎨'],
   memoria: ['Parejas', '🃏'], serie: ['¿Qué sigue?', '🔴'],
 };
 

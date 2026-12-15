@@ -2,19 +2,76 @@ import { useEffect, useRef, useState } from 'react';
 import { WORLDS, ACT_INFO, STICKERS, STICKER_EVERY, PRAISE } from './content.js';
 import { useStore, award, DEFAULT_ROUNDS } from './store.js';
 import { effectiveLevel } from './adapt.js';
-import { speak, sfx, emote } from './audio.js';
+import { speak, sfx, emote, repeat, stopSpeech } from './audio.js';
 import { HomeBtn, Prompt, CarmenChar, Pipa, go } from './ui.jsx';
 import { ACTS } from './acts.jsx';
+import { understandReply } from './conversation.js';
+import { ReplyBox } from './ReplyBox.jsx';
 import { S } from './say.js';
 
 
 let welcomed = false; // la bienvenida se muestra una vez por apertura (y da el primer toque para el audio)
+
+const INVITATIONS = {
+  atelier: { option: 'Pintar', ask: 'pintar algo', reply: 'Vamos al taller. Puedes elegir tú los colores.' },
+  lib: { option: 'Un cuento', ask: 'escuchar un cuento', reply: 'Vamos a la biblioteca. Busca la portada que más te guste.' },
+  geo: { option: 'Ver el mapa', ask: 'explorar el mapa', reply: 'Vamos a mirar el mapa. Elige un lugar que te dé curiosidad.' },
+  num: { option: 'Contar', ask: 'jugar con los números', reply: 'Vamos al bosque y contamos juntas. Empieza por el juego que prefieras.' },
+  time: { option: 'Viajar en el tiempo', ask: 'viajar en el tiempo', reply: 'Vamos a viajar en el tiempo. Podemos empezar con los dinosaurios.' },
+  lab: { option: 'Experimentar', ask: 'hacer un experimento', reply: 'En el laboratorio podemos hacer mezclas o cuidar una planta. Tú eliges.' },
+  puz: { option: 'Un acertijo', ask: 'resolver un acertijo', reply: 'Vamos a los acertijos. Podemos buscar parejas o jugar al eco.' },
+};
 
 export function Home() {
   const st = useStore();
   const name = st.settings.name || 'Carmen';
   const [ready, setReady] = useState(welcomed);
   const [wave, setWave] = useState(false);
+  const [chat, setChat] = useState(null);
+  const recentWorld = WORLDS.find((world) => world.acts.includes(st.recent));
+  const plays = (world) => world.acts.reduce((total, id) => total + (st.acts[id]?.rounds ?? 0), 0);
+  const worlds = [...WORLDS].sort((a, b) => Number(a === recentWorld) - Number(b === recentWorld) || plays(a) - plays(b));
+  const ideas = (offset) => [worlds[offset % worlds.length], worlds[(offset + 1) % worlds.length]];
+  const offer = (offset = 0, greet = false) => {
+    const [first, second] = ideas(offset);
+    const question = '¿Te apetece ' + INVITATIONS[first.id].ask + ' o ' + INVITATIONS[second.id].ask + '?';
+    const text = greet ? '¡Hola, ' + name + '! Me alegra verte. ' + question : question;
+    setChat({ offset, text, choice: null });
+    speak(text, { recording: greet ? S.welcome(name) : first.id === 'atelier' ? first.name : S.hello(name, first.name) });
+  };
+  const respond = (world) => {
+    const text = INVITATIONS[world.id].reply;
+    setChat({ offset: chat.offset, text, choice: world });
+    speak(text, { recording: world.name });
+  };
+  const sayInChat = (text, choice = null, activity = null, variant = null) => {
+    setChat({ ...chat, text, choice, activity, variant });
+    speak(text);
+  };
+  const openChoice = () => {
+    if (chat.activity) go('/a/' + chat.activity + (chat.variant ? '/' + chat.variant : ''));
+    else if (chat.choice) go('/w/' + chat.choice.id);
+  };
+  const tellPipa = (text) => {
+    const reply = understandReply(text, !!chat.choice);
+    switch (reply.kind) {
+      case 'different': offer(chat.offset + 2); return;
+      case 'go': openChoice(); return;
+      case 'repeat': repeat(); return;
+      case 'bye': sayInChat('¡Hasta luego, ' + name + '! Aquí estaré cuando quieras volver a jugar.'); return;
+      case 'askAnimal': sayInChat('Soy Pipa. Me gustan mucho los animales. ¿Cuál te gusta a ti?'); return;
+      case 'animal': sayInChat(reply.reply, WORLDS.find((world) => world.id === 'lab'), 'cuidados', reply.animal); return;
+      case 'world': respond(WORLDS.find((world) => world.id === reply.id)); return;
+      default: sayInChat('Todavía estoy aprendiendo. ¿Te apetece contarme qué animal te gusta, o elegir un juego?');
+    }
+  };
+  const begin = () => {
+    welcomed = true;
+    setReady(true);
+    emote('happy');
+    if (st.settings.pipaTips) offer(0, true);
+    else speak(S.welcome(name));
+  };
   if (!ready) {
     return (
       <main className="welcome">
@@ -23,13 +80,10 @@ export function Home() {
         <h1>Pipa</h1>
         <p className="sub">Mi pequeño mundo</p>
         <h2>¡Hola, {name}!</h2>
-        <button className="btn go play" aria-label="Entrar a jugar" onClick={() => { welcomed = true; setReady(true); emote('happy'); speak(S.welcome(name)); }}>▶</button>
+        <button className="btn go play" aria-label="Entrar a jugar" onClick={begin}>▶</button>
       </main>
     );
   }
-  const played = (w) => w.acts.reduce((n, a) => n + (st.acts[a]?.rounds ?? 0), 0);
-  const sug = WORLDS.filter((w) => w.id !== 'atelier').sort((a, b) => played(a) - played(b))[0];
-  const hello = S.hello(name, sug.name);
   return (
     <main className="home">
       <div className="sun" /><div className="cloud c1" /><div className="cloud c2" /><div className="cloud c3" />
@@ -46,9 +100,19 @@ export function Home() {
       </nav>
       <div className="friends">
         <button className={`pipa-btn${wave ? ' wave' : ''}`} aria-label={'Saludar a ' + name} onClick={() => { setWave(true); setTimeout(() => setWave(false), 1000); emote('happy'); speak(S.you(name)); }}><CarmenChar className="carmen-friend" name={name} /></button>
-        <button className="bubble" onClick={() => speak(hello)} aria-label="Escuchar a Pipa"><span>🔊 Escuchar a Pipa</span></button>
-        <Pipa className="bob" onClick={() => { emote('happy'); speak(hello); }} label="Pipa: tócala para saludar" />
+        <button className="bubble" onClick={() => chat ? repeat() : offer()} aria-label="Escuchar a Pipa"><span>🔊 Escuchar a Pipa</span></button>
+        <Pipa className="bob" onClick={() => { emote('happy'); if (chat) repeat(); else offer(); }} label="Pipa: tócala para saludar" />
       </div>
+      {chat && <section className="home-chat" aria-label="Conversación con Pipa">
+        <p aria-live="polite">{chat.text}</p>
+        <div className="chat-actions">
+          {chat.choice ? <button className="chip chat-choice" onClick={openChoice}>¡Vamos!</button>
+            : ideas(chat.offset).map((world) => <button key={world.id} className="chip chat-choice" onClick={() => respond(world)}>{world.emoji} {INVITATIONS[world.id].option}</button>)}
+          <button className="chip" onClick={() => offer(chat.offset + 2)}>Otra idea</button>
+          <button className="chip" aria-label="Cerrar conversación" onClick={() => { stopSpeech(); setChat(null); }}>✕</button>
+        </div>
+        <ReplyBox onReply={tellPipa} />
+      </section>}
       <button className="corner l" aria-label="Mis dibujos" onClick={() => go('/gallery')}>🖼️</button>
       <button className="corner m" aria-label="Mis descubrimientos" onClick={() => go('/album')}>📒</button>
       <button className="corner r" aria-label="Zona para adultos" onClick={() => go('/parent')}>🔒</button>
@@ -78,13 +142,14 @@ export function World({ id }) {
   );
 }
 
-export function Activity({ id }) {
+export function Activity({ id, variant }) {
   const w = WORLDS.find((x) => x.acts.includes(id));
   const st = useStore();
   const currentLevel = effectiveLevel(st.settings, st.acts[id]);
   const [level, setLevel] = useState(currentLevel);
   const [rounds] = useState(() => st.settings.rounds ?? DEFAULT_ROUNDS);
   const [n, setN] = useState(0);
+  const [sessionSeed, setSessionSeed] = useState(() => Math.floor(Math.random() * 1000));
   const [res, setRes] = useState(null);
   const Comp = ACTS[id];
   const stage = ['Semilla', 'Brote', 'Flor'][level];
@@ -108,7 +173,7 @@ export function Activity({ id }) {
       <main className="world end" style={{ '--c': w.color }}>
         <h1>🎉 ¡Has terminado!</h1>
         <div className="row big-row">
-          <button className="act-card" onClick={() => setN(0)}><span className="ae">🔁</span><b>Otra vez</b></button>
+          <button className="act-card" onClick={() => { setSessionSeed(sessionSeed + 1); setN(0); }}><span className="ae">🔁</span><b>Otra vez</b></button>
           <button className="act-card" onClick={() => go(`/w/${w.id}`)}><span className="ae">{w.emoji}</span><b>Seguir</b></button>
           <button className="act-card" onClick={() => go('/')}><span className="ae">🏠</span><b>Casa</b></button>
         </div>
@@ -118,7 +183,7 @@ export function Activity({ id }) {
   return (
     <main className="act" style={{ '--c': w.color }}>
       <header className="bar"><HomeBtn to={`/w/${w.id}`} /><div className="activity-progress"><span>{stage} · Nivel {level + 1} de 3</span><span>Ronda {n + 1} de {rounds}</span><div className="dots" aria-label={`Ronda ${n + 1} de ${rounds}`}>{Array.from({ length: rounds }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}</div></div></header>
-      <Comp key={n} level={level} onSolved={solved} />
+      <Comp key={n} level={level} roundIndex={n} sessionSeed={sessionSeed} variant={variant} onSolved={solved} />
       <Pipa className="buddy" />
       {res && (
         <div className="modal praise" role="status">

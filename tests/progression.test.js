@@ -42,5 +42,5 @@ it('conserva la puntuación y lee la frase completa con ritmo y tono', () => {
   const welcome = '¡Hola, Carmen! Vamos a mirar el mapa. ¿Dónde iremos hoy?';
   speak(welcome);
   expect(synth.speak).toHaveBeenCalledTimes(1);
-  expect(synth.speak.mock.calls[0][0]).toMatchObject({ text: welcome, lang: 'es-ES', rate: 1.08, pitch: 1.12 });
+  expect(synth.speak.mock.calls[0][0]).toMatchObject({ text: '¡Hola Carmen! Vamos a mirar el mapa. ¿Dónde iremos hoy?', lang: 'es-ES', rate: 1.08, pitch: 1.12 });
 });

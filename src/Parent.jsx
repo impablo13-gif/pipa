@@ -84,6 +84,7 @@ export function Parent() {
           <label>Rondas por actividad <select value={settings.rounds} onChange={(e) => setSettings({ rounds: Number(e.target.value) })}>
             {ROUND_OPTIONS.map((rounds) => <option key={rounds} value={rounds}>{rounds} rondas</option>)}
           </select></label>
+          <label><input type="checkbox" checked={settings.pipaTips} onChange={(e) => setSettings({ pipaTips: e.target.checked })} /> Pipa propone ideas al entrar</label>
           <label><input type="checkbox" checked={settings.reduceMotion} onChange={(e) => setSettings({ reduceMotion: e.target.checked })} /> Reducir el movimiento</label>
         </fieldset>
         <p className="note">En modo automático, las ayudas y los aciertos ajustan el nivel a medida que juega.</p>
@@ -101,6 +102,10 @@ export function Parent() {
           <label>Voz del dispositivo <select value={choices.some((voice) => voice.name === settings.voiceName) ? settings.voiceName : ''} onChange={(e) => setSettings({ voiceName: e.target.value })}>
             <option value="">Automática</option>
             {choices.map((voice) => <option key={voice.voiceURI} value={voice.name}>{voice.name} ({voice.lang})</option>)}
+          </select></label>
+          <label>Tono de Pipa <select value={settings.voiceTone} onChange={(e) => setSettings({ voiceTone: e.target.value })}>
+            <option value="sweet">Dulce</option>
+            <option value="natural">Natural</option>
           </select></label>
           <label>Ritmo de la voz <select value={settings.voiceRate} onChange={(e) => setSettings({ voiceRate: Number(e.target.value) })}>
             <option value="0.95">Tranquilo</option>

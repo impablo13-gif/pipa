@@ -4,9 +4,10 @@ import { Choice, Flag, Prompt, useTry } from './ui.jsx';
 import { speak, sfx } from './audio.js';
 import { PAINTS, WORDS } from './content.js';
 import { S } from './say.js';
+import { AnimalCare, PlantCare } from './LabCare.jsx';
 import { EXTRA_ACTS } from './ExtraGames.jsx';
 import { Ubica, Encuentra } from './Atlas.jsx';
-import { animalRound, flagRound, sumRound, patternRound, mixRound, mixOf, eraOrderRound, eraClueRound, appleRound, plantRound } from './gen.js';
+import { animalRound, flagRound, sumRound, patternRound, mixRound, mixOf, eraOrderRound, eraClueRound, appleRound } from './gen.js';
 
 const once = (f, level) => useState(() => f(level))[0];
 
@@ -119,32 +120,6 @@ export function Epoca({ level, onSolved }) {
   );
 }
 
-export function Planta({ level, onSolved }) {
-  const items = once(plantRound, level);
-  const [given, setGiven] = useState([]);
-  const [bad, setBad] = useState(null);
-  const { check } = useTry(onSolved);
-  const tap = (it) => {
-    if (given.includes(it.id)) return;
-    if (check(!!it.good, given.length + 1 === 2)) { setGiven([...given, it.id]); speak(S.plantYes(it.name)); }
-    else { setBad(it.id); setTimeout(() => setBad(null), 500); speak(S.plantNo(it.name)); }
-  };
-  const stage = ['🌰', '🌱', '🌻'][given.length];
-  return (
-    <div className="stage">
-      <Prompt say={S.plant} show="¿Qué necesita la planta?" />
-      <div className="subject"><span key={stage} className="big grow">{stage}</span></div>
-      <div className="opts">
-        {items.map((it) => (
-          <button key={it.id} className={`opt${bad === it.id ? ' nope' : ''}${given.includes(it.id) ? ' yes' : ''}`} aria-label={it.name} onClick={() => tap(it)}>
-            <span className="oemoji">{it.emoji}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function Colores({ level, onSolved }) {
   const target = once(mixRound, level);
   const [picks, setPicks] = useState([]);
@@ -227,4 +202,4 @@ export function Serie({ level, onSolved }) {
   );
 }
 
-export const ACTS = { ...EXTRA_ACTS, encuentra: Encuentra, ubica: Ubica, animales: Animales, banderas: Banderas, manzanas: Manzanas, sumas: Sumas, orden: Orden, epoca: Epoca, planta: Planta, colores: Colores, memoria: Memoria, serie: Serie };
+export const ACTS = { ...EXTRA_ACTS, encuentra: Encuentra, ubica: Ubica, animales: Animales, banderas: Banderas, manzanas: Manzanas, sumas: Sumas, orden: Orden, epoca: Epoca, planta: PlantCare, cuidados: AnimalCare, colores: Colores, memoria: Memoria, serie: Serie };

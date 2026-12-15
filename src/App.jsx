@@ -16,7 +16,7 @@ export default function App() {
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
-  const [, a, b] = h.split('/');
+  const [, a, b, variant] = h.split('/');
   const { settings } = useStore();
   useEffect(() => {
     document.documentElement.dataset.motion = settings.reduceMotion ? 'reduced' : 'system';
@@ -30,7 +30,7 @@ export default function App() {
     if (b === 'atlas') return <Atlas />;
     if (b === 'linea') return <Linea />;
     if (STORIES.some((s) => s.id === b)) return <Story key={b} id={b} />;
-    return <Activity key={b} id={b} />;
+    return <Activity key={b + ':' + (variant ?? '')} id={b} variant={variant} />;
   }
   if (a === 'album') return <Album />;
   if (a === 'gallery') return <Gallery />;
