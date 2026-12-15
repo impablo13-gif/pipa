@@ -4,7 +4,7 @@ const CACHE_PREFIX = 'pipa-offline:' + SCOPE + ':';
 const CACHE = CACHE_PREFIX + '__VERSION__';
 const url = (path) => new URL(path, SCOPE).href;
 const PAGE = url('index.html');
-const BASE = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'carmen-avatar.png'];
+const BASE = ['manifest.webmanifest', 'logo-pipa.png', 'icon-192.png', 'icon-512.png', 'carmen-avatar.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {

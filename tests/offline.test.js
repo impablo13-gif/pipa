@@ -11,7 +11,7 @@ const sample = new Map([
   ['voice/clip.mp3', ['clip', 'audio/mpeg']],
   ['voice/missing.mp3', ['<!doctype html>', 'text/html']],
 ]);
-for (const name of ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'carmen-avatar.png']) {
+for (const name of ['manifest.webmanifest', 'logo-pipa.png', 'icon-192.png', 'icon-512.png', 'carmen-avatar.png']) {
   sample.set(name, ['asset', 'application/octet-stream']);
 }
 

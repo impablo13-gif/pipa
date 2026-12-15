@@ -32,7 +32,8 @@ it('amplía los retos tras completar rondas con soltura', () => {
 
 it('conserva la puntuación y lee la frase completa con ritmo y tono', () => {
   const local = { lang: 'es-ES', name: 'Laura', localService: true };
-  const synth = { getVoices: () => [local], cancel: vi.fn(), speak: vi.fn() };
+  const helena = { ...local, name: 'Helena' };
+  const synth = { getVoices: () => [helena, local], cancel: vi.fn(), speak: vi.fn() };
   vi.stubGlobal('window', { speechSynthesis: synth });
   vi.stubGlobal('speechSynthesis', synth);
   vi.stubGlobal('SpeechSynthesisUtterance', class {
@@ -42,5 +43,8 @@ it('conserva la puntuación y lee la frase completa con ritmo y tono', () => {
   const welcome = '¡Hola, Carmen! Vamos a mirar el mapa. ¿Dónde iremos hoy?';
   speak(welcome);
   expect(synth.speak).toHaveBeenCalledTimes(1);
-  expect(synth.speak.mock.calls[0][0]).toMatchObject({ text: '¡Hola Carmen! Vamos a mirar el mapa. ¿Dónde iremos hoy?', lang: 'es-ES', rate: 1.08, pitch: 1.12 });
+  expect(synth.speak.mock.calls[0][0]).toMatchObject({ text: '¡Hola Carmen! Vamos a mirar el mapa. ¿Dónde iremos hoy?', lang: 'es-ES', voice: local, pitch: 1.09 });
+  expect(synth.speak.mock.calls[0][0].rate).toBeCloseTo(1.035);
+  speak('¿Te apetece jugar?');
+  expect(synth.speak.mock.calls[1][0].pitch).toBe(1.14);
 });

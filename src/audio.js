@@ -1,6 +1,7 @@
 // Audio 100% local: Web Audio para efectos y la voz española instalada en el dispositivo.
 // También es el "sistema nervioso" de Pipa: publica si habla y su estado de ánimo.
 import { useSyncExternalStore } from 'react';
+import { speechDelivery } from './speechDelivery.js';
 import { tightenGreeting } from './greeting.js';
 import { hash } from './say.js';
 
@@ -53,7 +54,8 @@ export function pickVoice(accent = prefs.voiceAccent) {
   const fromSpain = vs.filter((voice) => voice.lang.toLowerCase() === 'es-es');
   const choices = accent === 'spain' && fromSpain.length ? fromSpain : vs;
   return (choices.includes(preferred) ? preferred : undefined)
-    || choices.find((voice) => /natural/i.test(voice.name))
+    || choices.find((voice) => /natural|enhanced|premium|mejorada/i.test(voice.name))
+    || choices.find((voice) => /\blaura\b/i.test(voice.name))
     || choices.find((voice) => WARM.test(voice.name))
     || choices[0];
 }
@@ -92,7 +94,7 @@ async function playClip(text, my) {
     player?.pause();
     const a = new Audio(blobs.get(key));
     a.volume = prefs.volume;
-    a.playbackRate = prefs.voiceRate;
+    a.playbackRate = speechDelivery(text, prefs.voiceRate, prefs.voiceTone).rate;
     a.preservesPitch = true;
     a.onplaying = () => { if (my === seq) upd({ speaking: true }); };
     a.onended = a.onerror = () => { if (my === seq) upd({ speaking: false }); };
@@ -104,17 +106,13 @@ async function playClip(text, my) {
 
 function systemVoice(text, my, voice, onFailure) {
   if (!hasSS() || !voice) return;
-  const phrase = text.trim().replace(/\s+/gu, ' ').replace(/^(¡?Hola),\s+/iu, '$1 ');
-  if (!phrase) return;
-  const utterance = new SpeechSynthesisUtterance(phrase);
+  const { spoken, rate, pitch } = speechDelivery(text, prefs.voiceRate, prefs.voiceTone);
+  if (!spoken) return;
+  const utterance = new SpeechSynthesisUtterance(spoken);
   utterance.voice = voice;
   utterance.lang = voice.lang;
-  utterance.rate = prefs.voiceRate;
-  const question = phrase.includes('¿');
-  const greeting = phrase.includes('¡');
-  utterance.pitch = prefs.voiceTone === 'sweet'
-    ? question ? 1.12 : greeting ? 1.09 : 1.06
-    : question ? 1.06 : greeting ? 1.04 : 1;
+  utterance.rate = rate;
+  utterance.pitch = pitch;
   utterance.volume = prefs.volume;
   utterance.onstart = () => { if (my === seq) upd({ speaking: true }); };
   utterance.onend = () => { if (my === seq) upd({ speaking: false }); };

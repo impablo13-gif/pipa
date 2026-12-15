@@ -31,7 +31,7 @@ function offlineVersion() {
       const voiceFiles = existsSync(voiceDir)
         ? readdirSync(voiceDir).filter((name) => name === 'index.json' || name.endsWith('.mp3')).sort()
         : [];
-      const files = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'carmen-avatar.png'];
+      const files = ['manifest.webmanifest', 'logo-pipa.png', 'icon-192.png', 'icon-512.png', 'carmen-avatar.png'];
       for (const name of [...files, ...voiceFiles.map((name) => 'voice/' + name)]) {
         hash.update(name);
         hash.update(readFileSync(resolve(publicDir, name)));

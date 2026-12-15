@@ -10,6 +10,7 @@ import { ReplyBox } from './ReplyBox.jsx';
 import { S } from './say.js';
 
 
+const PIPA_LOGO = import.meta.env.BASE_URL + 'logo-pipa.png';
 let welcomed = false; // la bienvenida se muestra una vez por apertura (y da el primer toque para el audio)
 
 const INVITATIONS = {
@@ -76,10 +77,13 @@ export function Home() {
     return (
       <main className="welcome">
         <div className="sun" /><div className="cloud c1" /><div className="cloud c2" />
-        <CarmenChar className="welcome-avatar" name={name} />
+        <img className="welcome-pipa-logo" src={PIPA_LOGO} alt="Pipa, el búho" width="160" height="160" />
         <h1>Pipa</h1>
         <p className="sub">Mi pequeño mundo</p>
-        <h2>¡Hola, {name}!</h2>
+        <div className="welcome-carmen">
+          <CarmenChar className="welcome-avatar" name={name} />
+          <h2>¡Hola, {name}!</h2>
+        </div>
         <button className="btn go play" aria-label="Entrar a jugar" onClick={begin}>▶</button>
       </main>
     );
@@ -90,7 +94,10 @@ export function Home() {
       <svg className="hills" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 140Q180 40 360 130T720 110T1000 90V300H0Z" fill="#bfe8b8" /><path d="M0 200Q250 120 500 190T1000 170V300H0Z" fill="#a4dba0" />
       </svg>
-      <h1 className="logo">¡Hola, {name}!<small>Pipa · Mi pequeño mundo</small></h1>
+      <header className="home-wordmark">
+        <img src={PIPA_LOGO} alt="Pipa, el búho" width="58" height="58" />
+        <h1 className="logo">¡Hola, {name}!<small>Pipa · Mi pequeño mundo</small></h1>
+      </header>
       <nav className="portals" aria-label="Mundos">
         {WORLDS.map((w) => (
           <button key={w.id} className="portal" style={{ '--c': w.color }} aria-label={w.name} onClick={() => go(`/w/${w.id}`)}>

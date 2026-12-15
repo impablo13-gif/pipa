@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { localVoices, speak, hasClips } from './audio.js';
+import { localVoices, speak, hasClips, pickVoice } from './audio.js';
 import { WORLDS, ACT_INFO } from './content.js';
 import { useStore, setSettings, exportAll, importAll, eraseAll, parseBackup, ROUND_OPTIONS } from './store.js';
 import { Gate, HomeBtn, go } from './ui.jsx';
@@ -100,7 +100,7 @@ export function Parent() {
           </select></label>
           <label><input type="checkbox" checked={settings.recorded} onChange={(e) => setSettings({ recorded: e.target.checked })} /> Permitir grabaciones de Pipa</label>
           <label>Voz del dispositivo <select value={choices.some((voice) => voice.name === settings.voiceName) ? settings.voiceName : ''} onChange={(e) => setSettings({ voiceName: e.target.value })}>
-            <option value="">Automática</option>
+            <option value="">Automática{pickVoice(settings.voiceAccent) ? " · " + pickVoice(settings.voiceAccent).name : ""}</option>
             {choices.map((voice) => <option key={voice.voiceURI} value={voice.name}>{voice.name} ({voice.lang})</option>)}
           </select></label>
           <label>Tono de Pipa <select value={settings.voiceTone} onChange={(e) => setSettings({ voiceTone: e.target.value })}>
