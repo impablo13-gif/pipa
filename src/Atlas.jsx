@@ -37,7 +37,7 @@ function useVB(target, still) {
   return vb;
 }
 
-export function WorldMap({ view, places = [], sel, hint, onCont, onPlace, neutral, still, active, labels, pinNames }) {
+export function WorldMap({ view, places = [], sel, hint, onCont, onPlace, neutral, still, active, labels, pinNames, cluePins }) {
   const { settings } = useStore();
   const prefersStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [x, y, w, h] = useVB(view, still || settings.reduceMotion || prefersStill);
@@ -59,7 +59,7 @@ export function WorldMap({ view, places = [], sel, hint, onCont, onPlace, neutra
       {places.map((p) => {
         const [px, py] = placeXY(p);
         return (
-          <g key={p.id} transform={`translate(${px} ${py})`} onClick={() => onPlace?.(p.id)} role={onPlace ? 'button' : undefined} tabIndex={onPlace ? 0 : undefined} onKeyDown={(event) => activateOnKey(event, () => onPlace?.(p.id))} aria-label={neutral ? 'Chincheta ' + (places.indexOf(p) + 1) : p.name} className="pinhit">
+          <g key={p.id} transform={`translate(${px} ${py})`} onClick={() => onPlace?.(p.id)} role={onPlace ? 'button' : undefined} tabIndex={onPlace ? 0 : undefined} onKeyDown={(event) => activateOnKey(event, () => onPlace?.(p.id))} aria-label={neutral ? 'Chincheta ' + (places.indexOf(p) + 1) : cluePins ? p.things[0][1] : p.name} className="pinhit">
             <circle r={r * 1.7} fill="transparent" />
             <g className={`pin${sel === p.id ? ' on' : ''}${hint === p.id ? ' hint' : ''}`}>
               <circle r={r} fill="#fff" stroke={sel === p.id ? '#ff6b6b' : '#4a4560'} strokeWidth={r / 6} />
@@ -139,7 +139,7 @@ export function Encuentra({ level, onSolved }) {
     </div>
     <div className="mapbox small">
       <WorldMap view={vbFor(round.view)} places={round.pins} active={round.view} sel={won ? round.target.id : null}
-        hint={hint || round.guided ? round.target.id : null} onPlace={choose} neutral={!round.guided && !won}
+        hint={hint || round.guided ? round.target.id : null} onPlace={choose} neutral={level === 2 && !won} cluePins={level === 1 && !won}
         pinNames={round.guided} still />
     </div>
     {round.guided && <div className="chips-row" role="group" aria-label="Países de la ronda">{round.pins.map((place) => (

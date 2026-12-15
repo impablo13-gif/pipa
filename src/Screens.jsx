@@ -87,6 +87,7 @@ export function Activity({ id }) {
   const [n, setN] = useState(0);
   const [res, setRes] = useState(null);
   const Comp = ACTS[id];
+  const stage = ['Semilla', 'Brote', 'Flor'][level];
   const completion = useRef(false);
   const pending = useRef();
   useEffect(() => () => clearTimeout(pending.current), []);
@@ -116,7 +117,7 @@ export function Activity({ id }) {
   }
   return (
     <main className="act" style={{ '--c': w.color }}>
-      <header className="bar"><HomeBtn to={`/w/${w.id}`} /><div className="activity-progress"><span>Ronda {n + 1} de {rounds}</span><div className="dots" aria-label={`Ronda ${n + 1} de ${rounds}`}>{Array.from({ length: rounds }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}</div></div></header>
+      <header className="bar"><HomeBtn to={`/w/${w.id}`} /><div className="activity-progress"><span>{stage} · Nivel {level + 1} de 3</span><span>Ronda {n + 1} de {rounds}</span><div className="dots" aria-label={`Ronda ${n + 1} de ${rounds}`}>{Array.from({ length: rounds }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}</div></div></header>
       <Comp key={n} level={level} onSolved={solved} />
       <Pipa className="buddy" />
       {res && (
