@@ -58,6 +58,8 @@ it('recarga Pipa, sus recursos y las grabaciones disponibles sin servidor', asyn
     }));
   }
   expect(await (await request('', 'navigate')).text()).toContain('assets/pipa.js');
+  expect(await (await request('#/a/rimas', 'navigate')).text()).toContain('assets/pipa.js');
+  expect(await (await request('index.html?from=home#/a/rimas', 'navigate')).text()).toContain('assets/pipa.js');
   expect(await (await request('assets/pipa.css?screen=small')).text()).toContain('color: green');
   expect((await request('carmen-avatar.png')).ok).toBe(true);
   expect(await (await request('voice/index.json')).json()).toEqual({ clip: 'Hola' });

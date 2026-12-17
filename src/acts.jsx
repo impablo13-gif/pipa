@@ -5,14 +5,16 @@ import { speak, sfx } from './audio.js';
 import { PAINTS, WORDS } from './content.js';
 import { S } from './say.js';
 import { AnimalCare, PlantCare } from './LabCare.jsx';
+import { Expedition, FloatLab, RhythmPlay, ShadowLab, Together, WaterMaterials } from './Playgrounds.jsx';
+import { useRoundRandom, useRoundRecord } from './roundSession.js';
 import { EXTRA_ACTS } from './ExtraGames.jsx';
 import { Ubica, Encuentra } from './Atlas.jsx';
-import { animalRound, flagRound, sumRound, patternRound, mixRound, mixOf, eraOrderRound, eraClueRound, appleRound } from './gen.js';
+import { shuffle, animalRound, flagRound, sumRound, patternRound, mixRound, mixOf, eraOrderRound, eraClueRound, appleRound } from './gen.js';
 
-const once = (f, level) => useState(() => f(level))[0];
+const useOnce = (f, level) => { const random = useRoundRandom(); return useState(() => f(level, random))[0]; };
 
 export function Animales({ level, onSolved }) {
-  const r = once(animalRound, level);
+  const r = useOnce(animalRound, level);
   return (
     <Choice say={S.animalQ(r.animal)} show="¿Dónde vive?" onSolved={onSolved}
       subject={<span className="big">{r.animal.emoji}</span>}
@@ -21,7 +23,7 @@ export function Animales({ level, onSolved }) {
 }
 
 export function Banderas({ level, onSolved }) {
-  const r = once(flagRound, level);
+  const r = useOnce(flagRound, level);
   return (
     <Choice say={S.flagQ(r.right)} show={r.right.name} onSolved={onSolved}
       subject={<span className="big txt">{r.right.name}</span>}
@@ -35,8 +37,9 @@ const Group = ({ n, sym, gone = 0 }) => (
 );
 
 export function Sumas({ level, onSolved }) {
-  const r = once(sumRound, level);
-  const [sym] = useState(() => ITEMS[Math.floor(Math.random() * ITEMS.length)]);
+  const r = useOnce(sumRound, level);
+  const random = useRoundRandom();
+  const [sym] = useState(() => ITEMS[Math.floor(random() * ITEMS.length)]);
   return (
     <Choice say={S.sumQ(r.op, r.a, r.b)} show={r.op === '+' ? `${r.a} + ${r.b}` : `${r.a} − ${r.b}`} onSolved={onSolved}
       subject={r.op === '+' ? <><Group n={r.a} sym={sym} /><b className="op">+</b><Group n={r.b} sym={sym} /></> : <Group n={r.a} sym={sym} gone={r.b} />}
@@ -45,10 +48,10 @@ export function Sumas({ level, onSolved }) {
 }
 
 export function Manzanas({ level, onSolved }) {
-  const n = once(appleRound, level);
+  const n = useOnce(appleRound, level);
   const basket = useRef(null);
   const bad = useRef(0);
-  const [taken, setTaken] = useState([]);
+  const [taken, setTaken] = useRoundRecord('apples', []);
   const [drag, setDrag] = useState(null);
   const put = (i) => {
     if (taken.length >= n) { bad.current++; sfx.soft(); speak(S.applesMax(n)); return; }
@@ -72,7 +75,7 @@ export function Manzanas({ level, onSolved }) {
         {Array.from({ length: 10 }, (_, i) => taken.includes(i) ? <span key={i} className="slot" /> : (
           <button key={i} className="apple" aria-label="Manzana"
             style={drag?.i === i ? { transform: `translate(${drag.dx}px,${drag.dy}px) scale(1.2)`, zIndex: 9 } : undefined}
-            onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setDrag({ i, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0 }); }}>🍎</button>
+            onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setDrag({ i, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0 }); }} onClick={(event) => { if (event.detail === 0) put(i); }}>🍎</button>
         ))}
       </div>
       <div className="basket" ref={basket} aria-label={`Cesta con ${taken.length} manzanas`}>
@@ -84,24 +87,24 @@ export function Manzanas({ level, onSolved }) {
 }
 
 export function Orden({ level, onSolved }) {
-  const r = once(eraOrderRound, level);
-  const [placed, setPlaced] = useState([]);
+  const r = useOnce(eraOrderRound, level);
+  const [placed, setPlaced] = useRoundRecord('eras', []);
   const [bad, setBad] = useState(null);
   const { check, hint } = useTry(onSolved);
   const next = r.order[placed.length];
   const tap = (c) => {
-    if (placed.includes(c) || placed.length === r.order.length) return;
-    if (check(c === next, placed.length + 1 === r.order.length)) { setPlaced([...placed, c]); speak(c.name); }
+    if (placed.includes(c.id) || placed.length === r.order.length) return;
+    if (check(c === next, placed.length + 1 === r.order.length)) { setPlaced([...placed, c.id]); speak(c.name); }
     else { setBad(c.id); setTimeout(() => setBad(null), 500); speak(S.orderWrong); }
   };
   return (
     <div className="stage">
       <Prompt say={S.order} show="⏳ Del más antiguo al más nuevo" />
       <div className="timeline">
-        {r.order.map((c, i) => <div key={c.id} className={`tl${placed[i] ? ' filled' : ''}`}>{placed[i] ? placed[i].emoji : i + 1}</div>)}
+        {r.order.map((c, i) => <div key={c.id} className={`tl${placed[i] ? ' filled' : ''}`}>{placed[i] ? r.order[i].emoji : i + 1}</div>)}
       </div>
       <div className="opts">
-        {r.cards.filter((c) => !placed.includes(c)).map((c) => (
+        {r.cards.filter((c) => !placed.includes(c.id)).map((c) => (
           <button key={c.id} className={`opt${bad === c.id ? ' nope' : ''}${hint && c === next ? ' hint' : ''}`} onClick={() => tap(c)}>
             <span className="oemoji">{c.emoji}</span><b>{c.name}</b>
           </button>
@@ -112,7 +115,7 @@ export function Orden({ level, onSolved }) {
 }
 
 export function Epoca({ level, onSolved }) {
-  const r = once(eraClueRound, level);
+  const r = useOnce(eraClueRound, level);
   return (
     <Choice say={S.eraQ(r.right)} show={r.right.clue} onSolved={onSolved}
       subject={<span className="big">❓</span>}
@@ -121,7 +124,7 @@ export function Epoca({ level, onSolved }) {
 }
 
 export function Colores({ level, onSolved }) {
-  const target = once(mixRound, level);
+  const target = useOnce(mixRound, level);
   const [picks, setPicks] = useState([]);
   const [result, setResult] = useState(null);
   const { check, hint } = useTry(onSolved);
@@ -160,13 +163,14 @@ export function Colores({ level, onSolved }) {
 }
 
 export function Memoria({ level, onSolved }) {
+  const random = useRoundRandom();
   const pairs = [3, 4, 6][level];
   const [cards] = useState(() => {
-    const syms = ['🐶', '🐱', '🐸', '🦊', '🐼', '🦁', '🐮', '🐰'].sort(() => Math.random() - 0.5).slice(0, pairs);
-    return [...syms, ...syms].sort(() => Math.random() - 0.5).map((s, i) => ({ id: i, s }));
+    const syms = shuffle(['🐶', '🐱', '🐸', '🦊', '🐼', '🦁', '🐮', '🐰'], random).slice(0, pairs);
+    return shuffle([...syms, ...syms], random).map((s, i) => ({ id: i, s }));
   });
   const [open, setOpen] = useState([]);
-  const [done, setDone] = useState([]);
+  const [done, setDone] = useRoundRecord('memory-pairs', []);
   const miss = useRef(0);
   const flip = (c) => {
     if (open.length === 2 || open.includes(c.id) || done.includes(c.id)) return;
@@ -177,7 +181,7 @@ export function Memoria({ level, onSolved }) {
     const [a, b] = o.map((id) => cards[id]);
     if (a.s === b.s) {
       const d = [...done, ...o];
-      setTimeout(() => { setDone(d); setOpen([]); sfx.good(); if (d.length === cards.length) onSolved({ clean: miss.current <= pairs, mistakes: miss.current, hints: 0 }); }, 500);
+      setTimeout(() => { if (d.length < cards.length) setDone(d); setOpen([]); sfx.good(); if (d.length === cards.length) onSolved({ clean: miss.current <= pairs, mistakes: miss.current, hints: 0 }); }, 500);
     } else { miss.current++; setTimeout(() => setOpen([]), 900); }
   };
   return (
@@ -194,7 +198,7 @@ export function Memoria({ level, onSolved }) {
 }
 
 export function Serie({ level, onSolved }) {
-  const r = once(patternRound, level);
+  const r = useOnce(patternRound, level);
   return (
     <Choice say={S.series} show="¿Qué sigue?" onSolved={onSolved}
       subject={<span className="seq">{r.shown.map((s, i) => <i key={i}>{s}</i>)}<i className="q">❓</i></span>}
@@ -202,4 +206,4 @@ export function Serie({ level, onSolved }) {
   );
 }
 
-export const ACTS = { ...EXTRA_ACTS, encuentra: Encuentra, ubica: Ubica, animales: Animales, banderas: Banderas, manzanas: Manzanas, sumas: Sumas, orden: Orden, epoca: Epoca, planta: PlantCare, cuidados: AnimalCare, colores: Colores, memoria: Memoria, serie: Serie };
+export const ACTS = { ...EXTRA_ACTS, expedicion: Expedition, flota: FloatLab, absorbe: WaterMaterials, sombras: ShadowLab, ritmos: RhythmPlay, 'jugar-juntos': Together, encuentra: Encuentra, ubica: Ubica, animales: Animales, banderas: Banderas, manzanas: Manzanas, sumas: Sumas, orden: Orden, epoca: Epoca, planta: PlantCare, cuidados: AnimalCare, colores: Colores, memoria: Memoria, serie: Serie };

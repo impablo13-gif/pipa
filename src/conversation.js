@@ -18,6 +18,9 @@ const ANIMAL_REPLIES = [
 
 export function understandReply(text, hasSuggestion) {
   const clean = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  if (/\b(mas despacio|despacio)\b/.test(clean)) return { kind: 'slow' };
+  if (/\b(pista|ayuda)\b/.test(clean)) return { kind: 'hint' };
+  if (/\b(quiero parar|para ya|quiero descansar)\b/.test(clean)) return { kind: 'bye' };
   if (/^(no\b|otra\b|otra idea\b|ningun\w*\b)/.test(clean)) return { kind: 'different' };
   if (hasSuggestion && /^(si\b|vale\b|vamos\b|de acuerdo\b|venga\b)/.test(clean)) return { kind: 'go' };
   if (/\b(adios|hasta luego|hasta pronto)\b/.test(clean)) return { kind: 'bye' };

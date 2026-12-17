@@ -53,7 +53,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || !request.url.startsWith(SCOPE)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    if (request.mode === 'navigate' && [SCOPE, PAGE].includes(request.url.split('?')[0])) {
+    if (request.mode === 'navigate' && [SCOPE, PAGE].includes(request.url.split(/[?#]/, 1)[0])) {
       const page = await cache.match(PAGE);
       return page || fetch(request);
     }

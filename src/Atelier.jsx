@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { HomeBtn, Prompt, Gate, go } from './ui.jsx';
-import { award, saveDrawing, listDrawings, deleteDrawing } from './store.js';
+import { award, saveDrawing, listDrawings, deleteDrawing, useStore, saveDraft, toggleTemplate } from './store.js';
 import { speak, sfx } from './audio.js';
+import { Favorite } from './HomeChoices.jsx';
 import { S } from './say.js';
 import { CATS, DRAWINGS, DRAWING_DETAILS, drawingDetail, drawOutline, floodFill } from './drawings.js';
 
@@ -18,7 +19,7 @@ const STAMPS = ['⭐', '❤️', '●', '■', '▲', '🐶', '🐱', '🦋', '�
 function paint(g, o) {
   if (o.t === 'clear') { g.clearRect(0, 0, W, H); return; }
   g.save();
-  if (o.t === 'fill') g.drawImage(o.img, 0, 0);
+  if (o.t === 'fill' || o.t === 'restore') g.drawImage(o.img, 0, 0);
   else if (o.t === 'stroke') {
     g.lineCap = g.lineJoin = 'round'; g.lineWidth = o.w;
     if (o.tool === 'eraser') g.globalCompositeOperation = 'destination-out';
@@ -44,17 +45,21 @@ function Thumb({ d, on, pick }) {
   return <button className={`thumbd${on ? ' on' : ''}`} aria-label={d.name} onClick={pick}><canvas ref={ref} width={240} height={160} /><span>{d.name}</span></button>;
 }
 
-export function Atelier({ mode }) {
+export function Atelier({ mode, variant, project }) {
   const color = mode === 'colorear';
+  const { drafts: persistedDrafts, profileId, favoriteTemplates } = useStore();
+  const draftKey = project?.id ?? mode;
+  const initialDraft = useRef(persistedDrafts[draftKey]);
   const [tool, setTool] = useState(color ? 'fill' : 'marker');
   const toolList = [FILL, ...TOOLS];
   const [cat, setCat] = useState('escenas');
   const [detail, setDetail] = useState('');
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [pick, setPick] = useState(false);
   const [col, setCol] = useState(COLORS[1]);
   const [size, setSize] = useState(1);
   const [stamp, setStamp] = useState('⭐');
-  const [tpl, setTpl] = useState('bosque-pipa');
+  const [tpl, setTpl] = useState(() => variant === 'personal' ? 'personal' : initialDraft.current?.template ?? 'bosque-pipa');
   const [n, setN] = useState(0);
   const [canRedo, setCanRedo] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -65,16 +70,48 @@ export function Atelier({ mode }) {
   const redoOps = useRef([]);
   const drafts = useRef(new Map());
   const saved = useRef(null);
+  const draftDirty = useRef(false);
 
   function record(operation) {
     ops.current.push(operation);
+    draftDirty.current = true;
     redoOps.current = [];
     setCanRedo(false);
   }
 
   const redraw = () => { const g = drawRef.current.getContext('2d'); g.clearRect(0, 0, W, H); ops.current.forEach((o) => paint(g, o)); setN(ops.current.length); };
   useEffect(() => { const g = bgRef.current.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); }, []); // hoja en blanco
-  useEffect(() => { const g = outRef.current.getContext('2d'); g.clearRect(0, 0, W, H); if (color) drawOutline(g, tpl); }, [color, tpl]);
+  useEffect(() => {
+    const g = outRef.current.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    if (!color) return;
+    if (tpl !== 'personal') { drawOutline(g, tpl); return; }
+    const source = persistedDrafts['mi-lamina']?.data;
+    if (!source) return;
+    let active = true;
+    const image = new Image();
+    image.onload = () => { if (active) g.drawImage(image, 0, 0); };
+    image.src = source;
+    return () => { active = false; };
+  }, [color, tpl, persistedDrafts['mi-lamina']]);
+
+  useEffect(() => {
+    const data = initialDraft.current?.data;
+    if (!data || variant === 'personal') return;
+    let active = true;
+    const image = new Image();
+    image.onload = () => {
+      if (!active || draftDirty.current) return;
+      ops.current = [{ t: 'restore', img: image }];
+      redraw();
+    };
+    image.src = data;
+    return () => { active = false; };
+  }, []);
+  const persistDraft = (template = tpl) => {
+    if (!draftDirty.current || !drawRef.current) return;
+    saveDraft(draftKey, drawRef.current.toDataURL(), template, profileId);
+  };
 
   const pt = (e) => { const r = drawRef.current.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; };
   const down = (e) => {
@@ -85,10 +122,10 @@ export function Atelier({ mode }) {
       let walls = outRef.current; // colorear: la línea del dibujo; lienzo libre: lo que ha trazado ella (sin rellenos)
       if (!color) { walls = document.createElement('canvas'); walls.width = W; walls.height = H; const wg = walls.getContext('2d'); ops.current.forEach((o) => o.t !== 'fill' && paint(wg, o)); }
       const img = floodFill(walls.getContext('2d').getImageData(0, 0, W, H).data, W, H, x, y, rgb);
-      if (img) { record({ t: 'fill', img }); sfx.pop(); redraw(); }
+      if (img) { record({ t: 'fill', img }); sfx.pop(); redraw(); persistDraft(); }
       return;
     }
-    if (tool === 'stamp') { record({ t: 'stamp', k: stamp, x, y, w: SIZES[size], c: col }); sfx.pop(); redraw(); return; }
+    if (tool === 'stamp') { record({ t: 'stamp', k: stamp, x, y, w: SIZES[size], c: col }); sfx.pop(); redraw(); persistDraft(); return; }
     cur.current = { t: 'stroke', tool, c: col, w: tool === 'eraser' ? SIZES[size] * 1.6 : SIZES[size] * (tool === 'pencil' ? 0.5 : 1), p: [[x, y]] };
     record(cur.current);
     redraw();
@@ -101,21 +138,23 @@ export function Atelier({ mode }) {
     ev.forEach((q) => cur.current.p.push([((q.clientX - r.left) / r.width) * W, ((q.clientY - r.top) / r.height) * H]));
     redraw();
   };
-  const up = () => { cur.current = null; };
+  const up = () => { if (!cur.current) return; cur.current = null; persistDraft(); };
   const undo = () => {
     if (!ops.current.length) return;
     redoOps.current.push(ops.current.pop());
     setCanRedo(true);
     redraw();
+    persistDraft();
   };
   const redo = () => {
     if (!redoOps.current.length) return;
     ops.current.push(redoOps.current.pop());
     setCanRedo(redoOps.current.length > 0);
     redraw();
+    persistDraft();
   };
-  const clear = () => { record({ t: 'clear' }); redraw(); };
-  const catalog = DRAWINGS.filter((drawing) => (!cat || drawing.cat === cat) && (!detail || drawingDetail(drawing) === detail));
+  const clear = () => { record({ t: 'clear' }); redraw(); persistDraft(); };
+  const catalog = DRAWINGS.filter((drawing) => (!cat || drawing.cat === cat) && (!detail || drawingDetail(drawing) === detail) && (!onlyFavorites || favoriteTemplates.includes(drawing.id)));
 
   const chooseTemplate = (id) => {
     if (id !== tpl) {
@@ -126,8 +165,22 @@ export function Atelier({ mode }) {
       setCanRedo(redoOps.current.length > 0);
       setTpl(id);
       redraw();
+      persistDraft(id);
     }
     setPick(false);
+  };
+  const makeTemplate = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const context = canvas.getContext('2d');
+    ops.current.forEach((op) => { if (op.t !== 'fill') paint(context, op); });
+    const pixels = context.getImageData(0, 0, W, H);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      pixels.data[i] = 62; pixels.data[i + 1] = 52; pixels.data[i + 2] = 76;
+    }
+    context.putImageData(pixels, 0, 0);
+    saveDraft('mi-lamina', canvas.toDataURL(), 'personal', profileId);
+    go('/a/colorear/personal');
   };
   const save = async () => {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -139,6 +192,10 @@ export function Atelier({ mode }) {
     try {
       await saveDrawing(image);
       saved.current = image;
+      if (project) {
+        project.onSaved(image);
+        return;
+      }
     } catch {
       setMsg('No se pudo guardar.');
       return;
@@ -151,12 +208,15 @@ export function Atelier({ mode }) {
   return (
     <main className="atelier">
       <header className="bar">
-        <HomeBtn to="/w/atelier" />
-        <Prompt say={color ? S.color : S.free} show={color ? 'Colorear' : 'Lienzo libre'} />
+        <HomeBtn to={project?.back ?? '/w/atelier'} />
+        <Prompt say={project?.prompt ?? (color ? S.color : S.free)} show={project?.title ?? (color ? 'Colorear' : 'Lienzo libre')} />
+        {!project && <Favorite id={mode} />}
+        {!project && !color && n > 0 && <button className="chip" onClick={makeTemplate}>Hacer una lámina</button>}
+        {color && tpl !== 'personal' && <button className="chip" aria-pressed={favoriteTemplates.includes(tpl)} onClick={() => toggleTemplate(tpl)}>♥ Lámina</button>}
         <button className="round-btn" aria-label="Deshacer" disabled={!n} onClick={undo}>↩️</button>
         <button className="round-btn" aria-label="Rehacer" disabled={!canRedo} onClick={redo}>↪️</button>
         <button className="round-btn" aria-label="Hoja nueva" disabled={!n} onClick={clear}>🗑️</button>
-        <button className="round-btn go" aria-label="Guardar dibujo" disabled={saving} onClick={save}>💾</button>
+        <button className="round-btn go" aria-label={project ? 'Guardar cartel' : 'Guardar dibujo'} disabled={saving || (!!project && !n)} onClick={save}>💾</button>
       </header>
       <div className="easel">
         <div className="tools" role="toolbar" aria-label="Herramientas">
@@ -182,7 +242,9 @@ export function Atelier({ mode }) {
       {pick && (
         <div className="modal" onClick={() => setPick(false)}>
           <div className="card picker" role="dialog" aria-modal="true" aria-label="Elegir lámina" onClick={(e) => e.stopPropagation()}>
-            <h2>Elige una lámina</h2><div className="stamps cats" role="group" aria-label="Temas"><button className="chip" aria-pressed={!cat} onClick={() => setCat('')}>Todas</button>{CATS.map((c) => <button key={c.id} className={`chip${cat === c.id ? ' on' : ''}`} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.icon} {c.name}</button>)}</div>
+            <h2>Elige una lámina</h2>
+            <div className="row"><button className="chip" aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites(!onlyFavorites)}>♥ Favoritas</button>
+              {persistedDrafts['mi-lamina'] && <button className="chip" onClick={() => chooseTemplate('personal')}>Mi propia lámina</button>}</div><div className="stamps cats" role="group" aria-label="Temas"><button className="chip" aria-pressed={!cat} onClick={() => setCat('')}>Todas</button>{CATS.map((c) => <button key={c.id} className={`chip${cat === c.id ? ' on' : ''}`} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.icon} {c.name}</button>)}</div>
             <div className="stamps cats" role="group" aria-label="Detalle de la lámina">
               <button className="chip" aria-pressed={!detail} onClick={() => setDetail('')}>Cualquier detalle</button>
               {DRAWING_DETAILS.map(([id, label]) => <button key={id} className="chip" aria-pressed={detail === id} onClick={() => setDetail(id)}>{label}</button>)}
@@ -211,7 +273,7 @@ export function Gallery() {
   useEffect(() => { load(); }, []);
   return (
     <main className="page">
-      <header className="bar"><HomeBtn /><Prompt say={S.gallery} show="Mis dibujos" /></header>
+      <header className="bar"><HomeBtn /><Prompt say={S.gallery} show="Mis dibujos" /><button className="chip" onClick={() => go('/libros')}>Crear un libro</button><button className="chip" onClick={() => go('/cuaderno')}>Mi cuaderno</button></header>
       {list && !list.length && <section className="gallery-empty"><h1>Mis dibujos</h1><p>Tus dibujos guardados aparecerán aquí.</p><a className="primary-link" href="#/a/libre">Crear un dibujo</a></section>}
       <div className="gallery">
         {list?.map((d) => <button key={d.id} className="thumb" onClick={() => setView(d)} aria-label={`Ver dibujo del ${new Date(d.created).toLocaleDateString('es-ES')}`}><img src={d.data} alt="" /><small>{new Date(d.created).toLocaleDateString('es-ES')}</small></button>)}

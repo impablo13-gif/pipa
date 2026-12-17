@@ -2,11 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { speak, sfx, repeat, useUi } from './audio.js';
 import { shuffle } from './gen.js';
 import { S } from './say.js';
+import { useRoundRecord } from './roundSession.js';
 
 export const go = (p) => { location.hash = p; };
 
 export function HomeBtn({ to = '/' }) {
-  return <button className="round-btn" aria-label="Volver" onClick={() => go(to)}>{to === '/' ? '🏠' : '⬅️'}</button>;
+  return <div className="nav-actions">
+    <button className="round-btn" aria-label="Volver" onClick={() => go(to)}>{to === '/' ? '🏠' : '⬅️'}</button>
+    {to !== '/' && <button className="chip home-direct" aria-label="Ir a casa" onClick={() => go('/')}>🏠</button>}
+  </div>;
 }
 
 // Frase hablada + botón para repetirla. Texto corto para quien ya lee.
@@ -21,39 +25,45 @@ export function Prompt({ say, show }) {
 }
 
 // Errores sin penalización: 1º intento fallido = aviso suave; desde el 2º aparece una pista visual.
-export function useTry(onSolved) {
-  const m = useRef(0);
-  const used = useRef(false);
-  const [hint, setHint] = useState(false);
+export function useTry(onSolved, key = 'intentos') {
+  const [attempts, setAttempts] = useRoundRecord(key, 0);
+  const m = useRef(attempts);
+  const hint = attempts >= 2;
   const check = (ok, last = true) => {
     if (ok) {
       sfx.good();
-      if (last) onSolved({ clean: m.current === 0 && !used.current, mistakes: m.current, hints: used.current ? 1 : 0 });
+      if (last) onSolved({ clean: m.current === 0, mistakes: m.current, hints: Number(m.current >= 2) });
     } else {
       m.current++;
       sfx.soft();
-      if (m.current >= 2) { used.current = true; setHint(true); }
+      setAttempts(m.current);
     }
     return ok;
   };
-  return { check, hint };
+  return { check, hint, needsExample: () => m.current >= 2 };
 }
 
-export function Choice({ say, show, subject, options, onSolved }) {
-  const { check, hint } = useTry(onSolved);
+export function Choice({ say, show, subject, options, onSolved, hintText }) {
+  const { check, hint, needsExample } = useTry(onSolved, 'choice:' + say + ':' + options.find((option) => option.correct)?.id);
   const [bad, setBad] = useState(null);
   const [won, setWon] = useState(null);
+  const example = options.find((option) => option.correct);
+  const guidance = hintText ?? (example ? 'Vamos juntas. Fíjate en «' + example.label + '». Toca la opción que brilla.' : 'Mira la opción que brilla.');
   const tap = (o) => {
     if (won) return;
     if (check(o.correct)) { setWon(o.id); return; }
     setBad(o.id);
     setTimeout(() => setBad(null), 500);
-    speak(o.say === null ? S.retry : S.wrong(o.say ?? o.label));
+    speak(needsExample() ? guidance : (o.say === null ? S.retry : S.wrong(o.say ?? o.label)));
   };
   return (
     <div className="stage">
       <Prompt say={say} show={show} />
       <div className="subject">{subject}</div>
+      {hint && !won && <div className="round-guide" role="status">
+        <p>{guidance}</p>
+        <button className="chip" onClick={() => speak(guidance)}>Escuchar el ejemplo</button>
+      </div>}
       <div className="opts">
         {options.map((o) => (
           <button key={o.id} className={`opt${bad === o.id ? ' nope' : ''}${hint && o.correct ? ' hint' : ''}${won === o.id ? ' yes' : ''}`}

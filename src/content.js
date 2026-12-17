@@ -8,18 +8,25 @@ export const STICKERS = [
 ];
 
 export const WORLDS = [
-  { id: 'atelier', name: 'El Atelier de Carmen', emoji: '🎨', color: '#ffd3dc', acts: ['libre', 'colorear', 'traza'] },
-  { id: 'lib', name: 'La biblioteca de cuentos', emoji: '📚', color: '#ffe6c9', acts: STORIES.map((s) => s.id) },
-  { id: 'geo', name: 'La vuelta al mundo', emoji: '🗺️', color: '#cfe8ff', acts: ['atlas', 'encuentra', 'ubica', 'paisajes', 'animales', 'banderas'] },
-  { id: 'num', name: 'El bosque de los números', emoji: '🌳', color: '#cdeedd', acts: ['manzanas', 'compara', 'faltante', 'sumas'] },
+  { id: 'atelier', name: 'El Atelier de Carmen', emoji: '🎨', color: '#ffd3dc', acts: ['libre', 'colorear', 'traza', 'escenas-pipa'] },
+  { id: 'lib', name: 'La biblioteca de cuentos', emoji: '📚', color: '#ffe6c9', acts: ['primeros-sonidos', 'rimas', 'silabas', 'mi-nombre', ...STORIES.map((s) => s.id)] },
+  { id: 'geo', name: 'La vuelta al mundo', emoji: '🗺️', color: '#cfe8ff', acts: ['atlas', 'expedicion', 'encuentra', 'ubica', 'paisajes', 'animales', 'banderas'] },
+  { id: 'num', name: 'El bosque de los números', emoji: '🌳', color: '#cdeedd', acts: ['manzanas', 'repartir', 'compara', 'faltante', 'sumas'] },
   { id: 'time', name: 'La máquina del tiempo', emoji: '⏳', color: '#fff1b8', acts: ['linea', 'rutina', 'inventos', 'orden', 'epoca'] },
-  { id: 'lab', name: 'El laboratorio de las maravillas', emoji: '🔬', color: '#e3d7ff', acts: ['planta', 'cuidados', 'colores', 'materiales', 'sentidos'] },
-  { id: 'puz', name: 'La isla de los acertijos', emoji: '🧩', color: '#c9f0ef', acts: ['memoria', 'serie', 'intruso', 'eco'] },
+  { id: 'lab', name: 'El laboratorio de las maravillas', emoji: '🔬', color: '#e3d7ff', acts: ['planta', 'cuidados', 'colores', 'materiales', 'sentidos', 'flota', 'absorbe', 'sombras'] },
+  { id: 'puz', name: 'La isla de los acertijos', emoji: '🧩', color: '#c9f0ef', acts: ['memoria', 'serie', 'intruso', 'eco', 'ritmos', 'jugar-juntos'] },
 ];
 
 // Actividades que no son rondas (pantallas propias): lienzo, colorear, atlas, línea del tiempo y cuentos.
-export const SPECIAL = ['libre', 'colorear', 'atlas', 'linea', ...STORIES.map((s) => s.id)];
+export const SPECIAL = ['escenas-pipa', 'libre', 'colorear', 'atlas', 'linea', ...STORIES.map((s) => s.id)];
 export const ACT_INFO = {
+  'escenas-pipa': ['Construye una escena', '🏡'],
+  'mi-nombre': ['Las letras de mi nombre', '✍️'],
+  'jugar-juntos': ['Adivina con alguien', '🤝'],
+  rimas: ['Palabras que riman', '🎶'], silabas: ['Una palmada por sílaba', '👏'],
+  repartir: ['Reparte la merienda', '🍎'], expedicion: ['De Galicia al mundo', '🧭'],
+  flota: ['¿Flota o se hunde?', '🫧'], absorbe: ['¿Absorbe la gota?', '💧'], sombras: ['Juega con las sombras', '☀️'], ritmos: ['Mi pequeño concierto', '🥁'],
+  'primeros-sonidos': ['Primeros sonidos', '👂'],
   traza: ['Une los puntos', '✏️'], compara: ['¿Dónde hay más?', '🍓'],
   faltante: ['El número escondido', '🔢'], paisajes: ['Explora paisajes', '🏔️'],
   encuentra: ['Busca en el mapa', '📍'], rutina: ['Antes y después', '🌤️'],

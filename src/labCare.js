@@ -76,11 +76,13 @@ const POOLS = {
   animal: ['agua', 'descanso', 'paseo', 'pienso', 'juego', 'observar', 'recoger', 'heno', 'flores'],
 };
 
-export function careCase(kind, level, index, offset, preferred) {
+export function careCase(kind, level, index, offset, preferred, visits = {}) {
   const cases = kind === 'plant' ? PLANTS : ANIMALS;
   const match = preferred && kind === 'animal' ? cases.findIndex((entry) => entry.id === preferred) : -1;
   const entry = cases[(index + (match < 0 ? offset : match)) % cases.length];
-  const steps = entry.stages.slice(0, level + 1).map(([scene, clue, answer, feedback, result], i) => {
+  const firstStep = (visits[entry.id] ?? 0) % entry.stages.length;
+  const sequence = [...entry.stages.slice(firstStep), ...entry.stages.slice(0, firstStep)];
+  const steps = sequence.slice(0, level + 1).map(([scene, clue, answer, feedback, result], i) => {
     const others = POOLS[kind].filter((action) => action !== answer);
     const start = (offset + index + i) % others.length;
     const distractors = Array.from({ length: level + 1 }, (_, n) => others[(start + n) % others.length]);

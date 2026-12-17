@@ -8,7 +8,7 @@ const browserRecognition = () => {
   return typeof recognition?.available === 'function' && 'processLocally' in recognition.prototype ? recognition : null;
 };
 
-export function ReplyBox({ onReply }) {
+export function ReplyBox({ onReply, enabled = true, voiceOnly = false }) {
   const [text, setText] = useState('');
   const [availability, setAvailability] = useState('checking');
   const [installing, setInstalling] = useState(false);
@@ -19,7 +19,7 @@ export function ReplyBox({ onReply }) {
 
   useEffect(() => {
     let open = true;
-    const Recognition = browserRecognition();
+    const Recognition = enabled ? browserRecognition() : null;
     if (Recognition) {
       Recognition.available(LOCAL_OPTIONS)
         .then((status) => { if (open) setAvailability(status); })
@@ -35,7 +35,7 @@ export function ReplyBox({ onReply }) {
         active.current.abort();
       }
     };
-  }, []);
+  }, [enabled]);
 
   const installSpanish = async (Recognition) => {
     setInstalling(true);
@@ -106,11 +106,17 @@ export function ReplyBox({ onReply }) {
     event.preventDefault();
     if (text.trim()) { onReply(text); setText(''); }
   }}>
-    <button className="chip chat-mic" type="button" aria-pressed={listening} disabled={installing} onClick={speakToPipa}>
+    {enabled && <button className="chip chat-mic" type="button" aria-pressed={listening} disabled={installing} onClick={speakToPipa}>
       <span aria-hidden="true">🎤 </span>{micLabel}
-    </button>
-    <input aria-label="Responder a Pipa" placeholder="O escribe tu respuesta" value={text} maxLength={100} onChange={(event) => setText(event.target.value)} />
-    <button className="chip" type="submit" disabled={!text.trim()}>Enviar</button>
-    {message && <small role="status">{message}</small>}
+    </button>}
+    {!voiceOnly && <><input aria-label="Responder a Pipa" placeholder="O escribe tu respuesta" value={text} maxLength={100} onChange={(event) => setText(event.target.value)} />
+    <button className="chip" type="submit" disabled={!text.trim()}>Enviar</button></>}
+    {(message || voiceOnly) && <small role="status">{message || ({
+      available: 'Reconocimiento local en español preparado.',
+      downloadable: 'Falta instalar el paquete de español.',
+      unavailable: 'El reconocimiento local en español no está disponible en este navegador.',
+      checking: 'Comprobando el reconocimiento local.',
+      downloading: 'El navegador está instalando el paquete.',
+    })[availability]}</small>}
   </form>;
 }

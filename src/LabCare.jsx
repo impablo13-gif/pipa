@@ -2,15 +2,21 @@ import { useState } from 'react';
 import { careCase } from './labCare.js';
 import { Prompt, useTry } from './ui.jsx';
 import { speak } from './audio.js';
-import { S } from './say.js';
+import { useStore, careVisit } from './store.js';
+import { useRoundRecord } from './roundSession.js';
 
-function Care({ kind, level, roundIndex, sessionSeed, variant, onSolved }) {
-  const [index, setIndex] = useState(0);
-  const [helped, setHelped] = useState(false);
-  const scene = careCase(kind, level, roundIndex, sessionSeed, variant);
+function Care({ kind, level, roundIndex, sessionSeed, variant, onSolved, refuge = false }) {
+  const [index, setIndex] = useRoundRecord('care-step', 0);
+  const [helped, setHelped] = useRoundRecord('care-helped', false);
+  const { careVisits } = useStore();
+  const firstRabbit = refuge || (variant === 'nube-rincon' && roundIndex === 0);
+  const [scene] = useState(() => firstRabbit
+    ? careCase('animal', 0, 0, 0, 'nube')
+    : careCase(kind, level, roundIndex, sessionSeed, variant === 'nube-rincon' ? 'nube' : variant, careVisits));
   const step = scene.steps[index];
   const last = index + 1 === scene.steps.length;
-  const { check, hint } = useTry(onSolved);
+  const { check, hint, needsExample } = useTry(onSolved);
+  const example = step.options.find((action) => action.id === step.answer).label;
 
   function choose(action) {
     if (helped) return;
@@ -18,12 +24,13 @@ function Care({ kind, level, roundIndex, sessionSeed, variant, onSolved }) {
       setHelped(true);
       speak(step.feedback);
     } else {
-      speak('Mira lo que está pasando y prueba otra cosa.', { recording: S.retry });
+      if (needsExample()) speak('Fíjate en «' + example + '».');
+      else speak('Mira lo que está pasando y prueba otra cosa.');
     }
   }
 
   return <div className="stage care-stage">
-    <Prompt say={scene.name + '. ' + step.clue + ' ¿Qué podemos hacer?'} show={step.clue} />
+    <Prompt say={step.clue + ' ¿Qué podemos hacer?'} show={step.clue} />
     <div className="care-scene">
       <span className="care-subject" aria-hidden="true">{scene.icon}</span>
       <div>
@@ -33,9 +40,10 @@ function Care({ kind, level, roundIndex, sessionSeed, variant, onSolved }) {
       </div>
     </div>
     {helped && <p className="care-feedback" role="status">{step.feedback}</p>}
+    {hint && !helped && <p className="round-guide" role="status">Vamos juntas. Fíjate en «{example}».</p>}
     {helped
       ? <button className="btn" onClick={() => {
-        if (last) check(true);
+        if (last) { if (scene.id) careVisit(scene.id); check(true); }
         else { setIndex(index + 1); setHelped(false); }
       }}>{last ? 'Terminar cuidado' : 'Siguiente cuidado →'}</button>
       : <div className="opts" aria-label="Qué podemos hacer">{step.options.map((action) => (

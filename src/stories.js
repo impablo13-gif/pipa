@@ -76,6 +76,40 @@ export const STORIES = [
     { art: ['🎵', '👂', '🕺'], bg: 'meadow', text: 'Pipa preguntó qué había ayudado a la orquesta.', act: { type: 'choice', ask: '¿Qué hicieron para tocar juntos?', opts: [['👂', 'escucharse'], ['📢', 'hacer más ruido']], right: 0, yes: 'Eso es. Se escucharon unos a otros.' } },
     { art: ['🦉', '🌙', '🎶'], bg: 'dusk', text: 'El concierto acabó cuando salió la luna. El bosque siguió escuchando, y esta vez se oía hasta el viento entre las hojas.' },
   ] },
+  { id: 'puente-pipa', title: 'Pipa y el puente de papel', emoji: '🌉', color: '#e4daf6', pages: [
+    { art: ['🦉', '📄', '🐭'], bg: 'house', text: 'Pipa extendió una hoja entre dos libros. Quería hacer un puente para que su ratón de juguete cruzara la mesa.' },
+    { art: ['📄', '🐭', '🦉'], bg: 'house', text: 'En cuanto puso el ratón encima, el papel se dobló. El ratón aterrizó en la mesa y Pipa se quedó con las alas caídas.' },
+    { art: ['🦉', '🫂', '💡'], bg: 'house', text: 'Pipa tenía ganas de arrugar el papel. Su amiga Lúa se sentó a su lado y le preguntó si quería probar algo juntas.', act: { type: 'choice', ask: '¿Qué puede hacer Pipa ahora?', opts: [['🫂', 'pedir ayuda'], ['💨', 'soplar muy fuerte']], right: 0, yes: 'Sí. Pipa puede pedir ayuda y volver a probar.' } },
+    { art: ['📄', '📚', '🦉'], bg: 'house', text: 'Lúa dobló el papel como un acordeón. Pipa volvió a ponerlo sobre los dos libros y se acercó al ratón.', act: { type: 'tap', who: 0, n: 3, ask: 'Toca el papel tres veces para ayudar a doblarlo.', done: 'Un pliegue, otro y otro. El puente está preparado.', fx: '✨' } },
+    { art: ['🐭', '🌉', '🦉'], bg: 'house', text: 'Esta vez el ratón cruzó sin caerse. Pipa dejó el primer papel al lado del puente. Quería recordar la idea que se le había ocurrido al probar de nuevo.' },
+  ] },
+
+  { id: 'charco-pipa', title: 'El charco del bosque', emoji: '☔', color: '#cfebff', pages: [
+    { art: ['🦉', '☔', '🌳'], bg: 'forest', text: 'Después de la lluvia, Pipa encontró un charco junto al camino. Su amiga Lúa la esperaba al otro lado.' },
+    { art: ['🌧️', '🪨', '🌉'], bg: 'water', text: 'Había piedras cerca y un puente un poco más lejos. Pipa miró los dos caminos.', act: { type: 'branch', ask: '¿Por dónde irá Pipa?', opts: [['🪨', 'Por las piedras'], ['🌉', 'Por el puente']], paths: ['Pipa cruzó piedra a piedra. En una pequeña vio su propio reflejo.', 'Pipa abrió su paraguas y cruzó el puente. Desde arriba oyó correr el agua.'] } },
+    { art: ['🦉', '🐭', '🌈'], bg: 'meadow', text: 'Lúa vio llegar a Pipa. Se sentaron en un tronco y buscaron colores en el arcoíris.' },
+  ] },
+  { id: 'mochila-lua', title: 'La mochila de Lúa', emoji: '🎒', color: '#ffe6d7', pages: [
+    { art: ['🐭', '🎒', '🏫'], bg: 'house', text: 'Lúa iba al cole y quería llevar su dibujo. Miró dentro de la mochila y la encontró vacía.' },
+    { art: ['🐭', '🖼️', '🦉'], bg: 'house', text: 'Lúa se preocupó. Pipa se agachó a su lado y juntas recordaron dónde había dibujado.', act: { type: 'tap', who: 1, n: 1, ask: 'Toca el dibujo para guardarlo en la mochila.', done: 'Ahí está. Lúa lo guardó con cuidado.', fx: '🎒' } },
+    { art: ['🐭', '🏫', '🖼️'], bg: 'meadow', text: 'En el cole, Lúa enseñó su dibujo. Más tarde, hizo otro para regalarle a Pipa.' },
+  ] },
+  { id: 'turno-pipa', title: 'El turno de Pipa', emoji: '🛝', color: '#fff0bd', pages: [
+    { art: ['🦉', '🐭', '🛝'], bg: 'meadow', text: 'Pipa y Lúa querían bajar por el tobogán a la vez. A Pipa le costaba esperar.' },
+    { art: ['🦉', '🌼', '🛝'], bg: 'meadow', text: 'Mientras Lúa bajaba, Pipa miró alrededor y vio una flor pequeña entre la hierba.' },
+    { art: ['🦉', '🐭', '🌼'], bg: 'meadow', text: 'Cuando llegó su turno, Pipa bajó contenta. Después llamó a Lúa para enseñarle dónde estaba la flor.' },
+  ] },
+
+  { id: 'carta-lua', title: 'Una carta para Lúa', emoji: '💌', color: '#f5ddee', pages: [
+    { art: ['🦉', '🏡', '🌧️'], bg: 'house', text: 'Lúa se había ido a pasar el fin de semana con su abuela. La casa estaba tranquila y Pipa la echaba de menos.' },
+    { art: ['🦉', '✏️', '💌'], bg: 'house', text: 'Pipa dibujó las dos sillas de la cocina y dejó la carta junto a la ventana. Podía contarle a Lúa cómo se sentía cuando volviera.' },
+    { art: ['🦉', '🐭', '💌'], bg: 'meadow', text: 'Al volver, Lúa leyó la carta y se sentó junto a Pipa. Luego las dos salieron a buscar un sitio para dibujar.' },
+  ] },
+  { id: 'caja-colores', title: 'Una caja de colores', emoji: '🖍️', color: '#fff1cb', pages: [
+    { art: ['🦉', '🐭', '🖍️'], bg: 'house', text: 'Pipa y Lúa querían el mismo lápiz verde. Pipa quería pintar un bosque y Lúa quería pintar una rana.' },
+    { art: ['🦉', '🖍️', '🐸'], bg: 'house', text: 'Se contaron qué querían dibujar. Después hicieron un plan juntas. Mientras una usaba el verde, la otra podía preparar el papel.' },
+    { art: ['🌳', '🐸', '🖼️'], bg: 'meadow', text: 'Cuando acabaron, unieron las dos hojas. La rana de Lúa vivía ahora en el bosque de Pipa.' },
+  ] },
 ];
 
 export const pageSay = (p) => (p.act ? `${p.text} ${p.act.ask}` : p.text);
