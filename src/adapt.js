@@ -6,12 +6,13 @@ export function applyResult(act = { level: 0, hist: [], rounds: 0, clean: 0 }, r
   const hist = [...act.hist, !!r.clean].slice(-WINDOW);
   let level = act.level;
   let h = hist;
-  if (hist.length === WINDOW) {
-    const n = hist.filter(Boolean).length;
-    if (n >= 3 && level < LEVELS - 1) { level++; h = []; }
-    else if (n <= 1 && level > 0) { level--; h = []; }
+  let supportRun = r.hints > 0 ? (act.supportRun ?? 0) + 1 : 0;
+  const independent = hist.filter(Boolean).length;
+  if (independent >= 3 && level < LEVELS - 1) { level++; h = []; supportRun = 0; }
+  else if (level > 0 && (supportRun >= 2 || (hist.length === WINDOW && independent <= 1))) {
+    level--; h = []; supportRun = 0;
   }
-  return { level, hist: h, rounds: act.rounds + 1, clean: act.clean + (r.clean ? 1 : 0) };
+  return { level, hist: h, supportRun, rounds: act.rounds + 1, clean: act.clean + (r.clean ? 1 : 0) };
 }
 
 // Los padres pueden fijar el nivel (0..2) o dejarlo en 'auto'.

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { localVoices, speak, hasClips, pickVoice } from './audio.js';
-import { WORLDS, ACT_INFO } from './content.js';
+import { localVoices, speak, recordedTexts, pickVoice, stopSpeech, useUi } from './audio.js';
+import { ANIMALS, WORLDS, ACT_INFO } from './content.js';
 import { useStore, setSettings, exportAll, importAll, eraseAll, parseBackup, ROUND_OPTIONS } from './store.js';
 import { Gate, HomeBtn, go } from './ui.jsx';
+import { FamilySettings, WeeklyProgress, DeviceCheck } from './FamilySettings.jsx';
 import { S } from './say.js';
+import { JournalEntries } from './Notebook.jsx';
+import { PIPA_LINES } from './pipaLines.js';
 
 const LEVEL_NAMES = ['Exploradora', 'Descubridora', 'Aventurera'];
 
@@ -13,11 +16,22 @@ export function Parent() {
   const [action, setAction] = useState(null);
   const [busy, setBusy] = useState(false);
   const [voices, setVoices] = useState(localVoices);
+  const [sample, setSample] = useState('cuento');
   const fileInput = useRef();
-  const { settings, stars, acts } = useStore();
-  const recordedAvailable = hasClips();
+  const { settings, stars, acts, profileId } = useStore();
+  const { recordings, voiceSource, speaking } = useUi();
   const fromSpain = voices.filter((voice) => voice.lang.toLowerCase() === 'es-es');
   const choices = settings.voiceAccent === 'spain' && fromSpain.length ? fromSpain : voices;
+  const sampleText = {
+    saludo: PIPA_LINES.saludo,
+    pista: PIPA_LINES.conejo_pista,
+    cuento: PIPA_LINES.cuento,
+    cerrada: '¿Te apetece escuchar un cuento?',
+    mapa: S.animalQ(ANIMALS[0]),
+    grabado: S.welcome('Carmen'),
+  }[sample];
+  const canPlayRecording = settings.recorded && recordedTexts([sampleText]) > 0;
+  const samplePace = sample === 'cuento' ? 'story' : undefined;
   const played = WORLDS.flatMap((world) => world.acts).filter((id) => acts[id]);
 
   useEffect(() => {
@@ -62,7 +76,7 @@ export function Parent() {
     try {
       const text = await file.text();
       const backup = parseBackup(text);
-      setAction({ kind: 'restore', text, drawings: backup.drawings.length, stars: backup.state.stars ?? 0 });
+      setAction({ kind: 'restore', text, date: backup.exported, drawings: backup.drawings.length, stars: backup.state.stars ?? 0 });
     } catch (error) {
       setMessage('No se pudo abrir la copia. ' + error.message);
     } finally {
@@ -73,6 +87,7 @@ export function Parent() {
   return (
     <main className="page parent">
       <header className="bar"><HomeBtn /><h1>Zona para adultos</h1></header>
+      <FamilySettings />
       <section className="card parent-section">
         <h2>Juego y accesibilidad</h2>
         <fieldset disabled={busy}>
@@ -113,11 +128,35 @@ export function Parent() {
             <option value="1.18">Rápido</option>
           </select></label>
           <label>Volumen <input type="range" min="0" max="1" step="0.05" value={settings.volume} onChange={(e) => setSettings({ volume: Number(e.target.value) })} /> <output>{Math.round(settings.volume * 100)} %</output></label>
-          <button className="btn ghost" disabled={!settings.voice} onClick={() => speak(S.welcome(settings.name || 'Carmen'))}>🔊 Probar la voz</button>
+          <label>Frase de prueba <select value={sample} onChange={(e) => { stopSpeech(); setSample(e.target.value); }}>
+            <option value="saludo">Saludo de Pipa</option>
+            <option value="pista">Pregunta con dos opciones</option>
+            <option value="cuento">Pregunta de cuento</option>
+            <option value="cerrada">Pregunta de sí o no</option>
+            <option value="mapa">Pregunta del mapa</option>
+            <option value="grabado">Saludo de las grabaciones</option>
+          </select></label>
+          <p>{sampleText}</p>
+          <div className="row" role="group" aria-label="Comparar la misma frase">
+            <button type="button" className="chip" disabled={!settings.voice || !choices.length}
+              onClick={() => speak(sampleText, { source: 'local', tone: 'sweet', pace: samplePace })}>Tono dulce</button>
+            <button type="button" className="chip" disabled={!settings.voice || !choices.length}
+              onClick={() => speak(sampleText, { source: 'local', tone: 'natural', pace: samplePace })}>Tono natural</button>
+            <button type="button" className="chip" disabled={!settings.voice || !canPlayRecording}
+              onClick={() => speak(sampleText, { source: 'recorded', pace: samplePace })}>Escuchar grabación</button>
+            <button type="button" className="chip" disabled={!speaking} onClick={stopSpeech}>Parar voz</button>
+          </div>
+          <p role="status">{voiceSource ? 'Última reproducción · ' + voiceSource : canPlayRecording ? 'Esta frase tiene grabación.' : 'Esta frase se lee con la voz del dispositivo.'}</p>
         </fieldset>
         <p className="note">{fromSpain.length
           ? 'La opción Español de España da prioridad a las voces castellanas instaladas.'
-          : 'Para usar el acento de España, instala una voz es-ES en los ajustes de voz de este dispositivo.'} {recordedAvailable ? 'Hay grabaciones disponibles como respaldo.' : 'La narración del dispositivo funciona con voces locales.'}</p>
+          : 'Para usar el acento de España, instala una voz es-ES en los ajustes de voz de este dispositivo.'} {recordings > 0 && `${recordings} grabaciones incluidas.`}</p>
+      </section>
+      <DeviceCheck />
+      <WeeklyProgress />
+      <section className="card parent-section">
+        <h2>Cuaderno para mirar juntos</h2>
+        <JournalEntries key={profileId} family />
       </section>
       <section className="card parent-section">
         <h2>Progreso</h2>
@@ -137,6 +176,7 @@ export function Parent() {
           <button className="btn danger" disabled={busy} onClick={() => { setMessage(''); setAction({ kind: 'erase' }); }}>Borrar datos</button>
         </div>
         {action && <div className="data-confirm" role="group" aria-label="Confirmación">
+          {action.date && <p>Fecha de la copia · {new Date(action.date).toLocaleDateString('es-ES')}</p>}
           <p>{action.kind === 'restore'
             ? 'La copia contiene ' + action.drawings + ' dibujos y ' + action.stars + ' estrellas. Reemplazará los datos actuales.'
             : 'Se eliminarán los dibujos, el progreso y los ajustes de este dispositivo.'}</p>
@@ -145,6 +185,7 @@ export function Parent() {
             {action.kind === 'restore'
               ? <button className="btn" disabled={busy} onClick={() => run(() => importAll(action.text), 'Copia restaurada.')}>Confirmar restauración</button>
               : <button className="btn danger" disabled={busy} onClick={() => run(eraseAll, 'Datos borrados.')}>Confirmar borrado</button>}
+            {action.kind === 'restore' && <button className="chip" disabled={busy} onClick={() => run(() => importAll(action.text, true), 'Importación de dibujos terminada.')}>Traer solo los dibujos</button>}
           </div>
         </div>}
         {message && <p role="status">{message}</p>}

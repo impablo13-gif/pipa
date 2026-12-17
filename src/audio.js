@@ -1,14 +1,15 @@
 // Audio 100% local: Web Audio para efectos y la voz española instalada en el dispositivo.
 // También es el "sistema nervioso" de Pipa: publica si habla y su estado de ánimo.
 import { useSyncExternalStore } from 'react';
-import { speechDelivery } from './speechDelivery.js';
-import { tightenGreeting } from './greeting.js';
+import { speechDelivery, speechPlan } from './speechDelivery.js';
+import { prepareSpokenClip } from './greeting.js';
 import { hash } from './say.js';
+import { PIPA_LINES } from './pipaLines.js';
 
 const prefs = { voice: true, sound: true, volume: 0.8, voiceName: '', recorded: true, voiceAccent: 'spain', voiceRate: 1.08, voiceTone: 'sweet' };
-export const setAudio = (s) => Object.assign(prefs, { voice: s.voice, sound: s.sound, volume: s.volume, voiceName: s.voiceName || '', recorded: s.recorded !== false, voiceAccent: s.voiceAccent || 'spain', voiceRate: s.voiceRate ?? 1.08, voiceTone: s.voiceTone ?? 'sweet' });
+export const setAudio = (s) => Object.assign(prefs, { voice: s.voice, sound: s.sound && !s.quiet, volume: s.volume, voiceName: s.voiceName || '', recorded: s.recorded !== false, voiceAccent: s.voiceAccent || 'spain', voiceRate: s.voiceRate ?? 1.08, voiceTone: s.voiceTone ?? 'sweet' });
 
-let ui = { speaking: false, mood: 'idle' };
+let ui = { speaking: false, mood: 'idle', voiceSource: null, recordings: 0 };
 const subs = new Set();
 const upd = (p) => { ui = { ...ui, ...p }; subs.forEach((f) => f()); };
 export const useUi = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => ui);
@@ -66,37 +67,50 @@ if (hasSS()) speechSynthesis.getVoices(); // precalienta la lista de voces
 let clips = null;
 const clipsReady = typeof window !== 'undefined'
   ? fetch('./voice/index.json').then((response) => response.ok ? response.json() : null)
-      .then((index) => { clips = index; }).catch(() => {})
+      .then((index) => { clips = index; upd({ recordings: recordedCount() }); }).catch(() => {})
   : Promise.resolve();
-export const hasClips = () => !!clips && Object.keys(clips).length > 0;
+export const recordedTexts = (texts) => texts.filter((text) => Object.hasOwn(clips ?? {}, hash(text))).length;
+export const recordedCount = () => Object.keys(clips ?? {}).length;
+export const hasClips = () => recordedCount() > 0;
+export const speaksLocally = () => !!pickVoice();
 const blobs = new Map();
+const CLIP_CACHE_LIMIT = 24;
 let player = null;
 let last = null;
 let seq = 0;
 
-async function playClip(text, my) {
+async function playClip(text, my, pace, style) {
   if (!prefs.recorded) return false;
   await clipsReady;
   if (my !== seq) return true;
   const k = hash(text);
   if (!clips?.[k]) return false;
-  const isGreeting = /^¡?Hola,/iu.test(text);
-  const key = isGreeting ? k + ':' + prefs.voiceTone : k;
+  const greeting = /^¡?Hola,/iu.test(text);
+  const warm = style === 'sweet' && (greeting || text.includes('¿'));
+  const key = warm ? k + ':dulce' : k;
   try {
-    if (!blobs.has(key)) {
+    let source = blobs.get(key);
+    if (!source) {
       const response = await fetch('./voice/' + k + '.mp3');
       if (!response.ok) return false;
       const clip = await response.blob();
-      const audio = isGreeting ? await tightenGreeting(clip, prefs.voiceTone === 'sweet') : clip;
-      if (!blobs.has(key)) blobs.set(key, URL.createObjectURL(audio));
+      const audio = greeting || warm ? await prepareSpokenClip(clip, { greeting, warm }) : clip;
+      if (my !== seq) return true;
+      source = URL.createObjectURL(audio);
     }
-    if (my !== seq) return true; // llegó una frase más nueva
+    blobs.delete(key);
+    blobs.set(key, source);
+    if (blobs.size > CLIP_CACHE_LIMIT) {
+      const oldest = blobs.keys().next().value;
+      URL.revokeObjectURL(blobs.get(oldest));
+      blobs.delete(oldest);
+    }
     player?.pause();
-    const a = new Audio(blobs.get(key));
+    const a = new Audio(source);
     a.volume = prefs.volume;
-    a.playbackRate = speechDelivery(text, prefs.voiceRate, prefs.voiceTone).rate;
+    a.playbackRate = speechDelivery(text, pace === 'story' ? Math.min(1, prefs.voiceRate) : prefs.voiceRate, style).rate;
     a.preservesPitch = true;
-    a.onplaying = () => { if (my === seq) upd({ speaking: true }); };
+    a.onplaying = () => { if (my === seq) upd({ speaking: true, voiceSource: 'Grabación de Pipa' }); };
     a.onended = a.onerror = () => { if (my === seq) upd({ speaking: false }); };
     player = a;
     await a.play();
@@ -104,25 +118,34 @@ async function playClip(text, my) {
   } catch { return false; }
 }
 
-function systemVoice(text, my, voice, onFailure) {
+function systemVoice(text, my, voice, onFailure, pace, style) {
   if (!hasSS() || !voice) return;
-  const { spoken, rate, pitch } = speechDelivery(text, prefs.voiceRate, prefs.voiceTone);
-  if (!spoken) return;
-  const utterance = new SpeechSynthesisUtterance(spoken);
-  utterance.voice = voice;
-  utterance.lang = voice.lang;
-  utterance.rate = rate;
-  utterance.pitch = pitch;
-  utterance.volume = prefs.volume;
-  utterance.onstart = () => { if (my === seq) upd({ speaking: true }); };
-  utterance.onend = () => { if (my === seq) upd({ speaking: false }); };
-  utterance.onerror = () => {
-    if (my !== seq) return;
-    upd({ speaking: false });
-    onFailure?.();
+  const plan = speechPlan(text, pace === 'story' ? Math.min(1, prefs.voiceRate) : prefs.voiceRate, style);
+  if (!plan[0].spoken) return;
+  const playPart = (index) => {
+    const { spoken, rate, pitch } = plan[index];
+    const utterance = new SpeechSynthesisUtterance(spoken);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.rate = rate;
+    utterance.pitch = pitch;
+    utterance.volume = prefs.volume;
+    utterance.onstart = () => { if (my === seq && !ui.speaking) upd({ speaking: true, voiceSource: voice.name }); };
+    utterance.onend = () => {
+      if (my !== seq) return;
+      if (index + 1 < plan.length) playPart(index + 1);
+      else upd({ speaking: false });
+    };
+    const failed = () => {
+      if (my !== seq) return;
+      upd({ speaking: false });
+      if (index === 0) onFailure?.();
+    };
+    utterance.onerror = failed;
+    try { speechSynthesis.speak(utterance); }
+    catch { failed(); }
   };
-  try { speechSynthesis.speak(utterance); }
-  catch { if (my === seq) onFailure?.(); }
+  playPart(0);
 }
 
 export function stopSpeech() {
@@ -132,18 +155,26 @@ export function stopSpeech() {
   if (ui.speaking) upd({ speaking: false });
 }
 
-export function speak(text, { recording = text } = {}) {
-  last = { text, recording };
+export function speak(text, { pace, voiceName, tone, source } = {}) {
+  last = { text, pace, voiceName, tone, source };
   stopSpeech();
   if (!prefs.voice) return;
   const my = seq;
-  const voice = pickVoice();
-  const recorded = () => playClip(recording, my);
-  const fromSpain = voice?.lang.toLowerCase() === 'es-es';
-  if (voice && ((prefs.voiceAccent === 'spain' && fromSpain) || recording !== text)) {
-    systemVoice(text, my, voice, recorded);
-    return;
+  const style = tone ?? prefs.voiceTone;
+  const voice = voiceName ? localVoices().find((item) => item.name === voiceName) : pickVoice();
+  const unavailable = () => { if (my === seq) upd({ voiceSource: 'Audio no disponible' }); };
+  const recorded = (onFailure) => playClip(text, my, pace, style).then((ok) => { if (!ok && my === seq) onFailure(); });
+  const local = (onFailure) => voice ? systemVoice(text, my, voice, onFailure, pace, style) : onFailure();
+  upd({ voiceSource: null });
+  if (source === 'recorded') {
+    recorded(unavailable);
+  } else if (voiceName || source === 'local') {
+    local(unavailable);
+  } else if (prefs.voiceAccent === 'spain' && voice?.lang.toLowerCase() === 'es-es') {
+    local(() => recorded(unavailable));
+  } else {
+    recorded(() => local(unavailable));
   }
-  recorded().then((ok) => { if (!ok && my === seq) systemVoice(text, my, voice); });
 }
-export const repeat = () => { if (last) speak(last.text, { recording: last.recording }); };
+export const speakPipa = (line, pace) => speak(PIPA_LINES[line], { pace });
+export const repeat = () => { if (last) speak(last.text, last); };

@@ -69,11 +69,11 @@ async function soften(audio) {
   return context.startRendering();
 }
 
-export async function tightenGreeting(clip, warm = true) {
+export async function prepareSpokenClip(clip, { greeting, warm }) {
   if (typeof OfflineAudioContext === 'undefined') return clip;
   try {
     const audio = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await clip.arrayBuffer());
-    const cut = greetingPause(audio.getChannelData(0), audio.sampleRate);
+    const cut = greeting ? greetingPause(audio.getChannelData(0), audio.sampleRate) : null;
     if (!warm && !cut) return clip;
     const rendered = warm ? await soften(audio) : audio;
     const [from, to] = cut ?? [0, 0];

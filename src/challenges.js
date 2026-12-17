@@ -122,8 +122,80 @@ function oddStep(group, level, r) {
   };
 }
 
-export function challengeRound(id, level, r = Math.random) {
+const SYLLABLES = [
+  ['ma', [['✋', 'mano'], ['🗺️', 'mapa'], ['🧳', 'maleta']]],
+  ['me', [['🍈', 'melón'], ['🪑', 'mesa'], ['🏅', 'medalla']]],
+  ['pa', [['🦆', 'pato'], ['🪏', 'pala'], ['📦', 'paquete']]],
+  ['pe', [['🐕', 'perro'], ['🍐', 'pera'], ['⚽', 'pelota']]],
+  ['lo', [['🐺', 'lobo'], ['🦜', 'loro'], ['🚂', 'locomotora']]],
+  ['lu', [['🌙', 'luna'], ['🔍', 'lupa'], ['💡', 'luces']]],
+  ['sa', [['🐸', 'sapo'], ['🎒', 'saco'], ['🧂', 'salero']]],
+  ['so', [['🥣', 'sopa'], ['🛋️', 'sofá'], ['🎶', 'sonido']]],
+];
+
+function soundStep(group, level, r) {
+  const [syllable, words] = group;
+  const [example, answer] = shuffle(words, r).slice(0, 2).map(item);
+  const related = SYLLABLES.find(([prefix]) => prefix !== syllable && prefix[0] === syllable[0]);
+  const unrelated = shuffle(SYLLABLES.filter(([prefix]) => prefix[0] !== syllable[0]), r);
+  const distractors = level === 2 ? [related, ...unrelated.slice(0, 2)] : unrelated.slice(0, level + 1);
+  const options = distractors.map(([, words]) => item(shuffle(words, r)[0]));
+  const question = '¿Cuál empieza igual que ' + example.name + '?';
+  return {
+    say: level === 0 ? example.name + ' empieza por ' + syllable + '. ' + question : question,
+    show: '¿Cuál empieza igual?',
+    subject: { ...example, caption: example.name, cue: level === 0 ? syllable : undefined },
+    options: shuffle([answer, ...options], r),
+    answer: answer.id,
+  };
+}
+
+const RHYMES = [
+  [['🐱', 'gato'], ['🦆', 'pato']], [['🌙', 'luna'], ['🛏️', 'cuna']], [['🧀', 'queso'], ['💋', 'beso']],
+  [['🌹', 'rosa'], ['🦋', 'mariposa']], [['🐭', 'ratón'], ['🍈', 'melón']], [['👒', 'sombrero'], ['🕯️', 'candelero']],
+];
+const SYLLABLE_COUNT = [
+  ['☀️', 'sol', 1], ['🌙', 'lu-na', 2], ['🦋', 'ma-ri-po-sa', 4], ['🧀', 'que-so', 2],
+  ['🐘', 'e-le-fan-te', 4], ['🐌', 'ca-ra-col', 3], ['🐱', 'ga-to', 2], ['🌻', 'gi-ra-sol', 3],
+];
+function readingStep(id, level, r, name, index) {
+  if (id === 'rimas') {
+    const [pair, ...others] = shuffle(RHYMES, r);
+    const [subject, right] = shuffle(pair, r).map(item);
+    const wrong = others.slice(0, level + 1).map((group) => item(shuffle(group, r)[0]));
+    return { say: 'Escucha ' + subject.name + '. ¿Cuál rima con ' + subject.name + '?', show: '¿Qué palabra rima?', subject: { ...subject, caption: subject.name }, options: shuffle([right, ...wrong], r), answer: right.id };
+  }
+  if (id === 'silabas') {
+    const [icon, parts, answer] = SYLLABLE_COUNT[index % SYLLABLE_COUNT.length];
+    const word = parts.replaceAll('-', '');
+    const alternatives = shuffle([1, 2, 3, 4].filter((n) => n !== answer), r).slice(0, level + 1);
+    return { say: 'Da una palmada por cada parte de ' + word + '. ¿Cuántas oyes?', show: '¿Cuántas palmadas?', subject: { icon, caption: level === 0 ? parts : word }, options: shuffle([answer, ...alternatives], r).map(number), answer };
+  }
+  if (id === 'repartir') {
+    const people = level + 2;
+    const each = index % 2 + 1;
+    const answer = people * each;
+    const distract = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => n !== answer), r).slice(0, level + 1);
+    return { say: 'Somos ' + WORDS[people] + '. Queremos ' + WORDS[each] + (each === 1 ? ' fruta cada uno.' : ' frutas cada uno.') + ' ¿Cuántas preparamos?',
+      show: 'Reparte la merienda', subject: { icon: '🙂'.repeat(people), caption: each + ' por persona' },
+      options: shuffle([answer, ...distract], r).map((n) => ({ ...number(n), count: n })), answer };
+  }
+  const letters = Array.from((name || 'Carmen').toUpperCase()).filter((letter) => /\p{L}/u.test(letter));
+  const position = index % (letters.length || 1);
+  const answer = letters[position] ?? 'C';
+  const pool = shuffle(Array.from('ABCDEFGHIJKLMNÑOPQRSTUVWXYZ').filter((letter) => letter !== answer), r).slice(0, level + 1);
+  const hint = level === 0 ? letters.join('') : letters.map((letter, i) => i === position ? '?' : letter).join('');
+  return { say: 'Busca la letra ' + answer + ' en tu nombre.', show: 'Busca una letra de tu nombre', subject: { icon: '✍️', caption: hint },
+    options: shuffle([answer, ...pool], r).map((letter) => ({ id: letter, icon: letter, name: letter })), answer };
+}
+
+export function challengeRound(id, level, r = Math.random, name) {
   const count = level + 1;
+  if (['rimas', 'silabas', 'repartir', 'mi-nombre'].includes(id)) {
+    const offset = Math.floor(r() * 8);
+    return Array.from({ length: count }, (_, i) => readingStep(id, level, r, name, offset + i));
+  }
+  if (id === 'primeros-sonidos') return shuffle(SYLLABLES, r).slice(0, count).map((group) => soundStep(group, level, r));
   if (id === 'compara' || id === 'faltante') return Array.from({ length: count }, (_, index) => numberStep(id, level, r, index));
   if (id === 'rutina' || id === 'inventos') {
     return shuffle(id === 'rutina' ? ROUTINES : INVENTIONS, r).slice(0, count)
@@ -134,4 +206,4 @@ export function challengeRound(id, level, r = Math.random) {
   return shuffle(config.groups, r).slice(0, count).map((group) => categoryStep(config, group, level, r));
 }
 
-export const CHALLENGE_IDS = ['compara', 'faltante', 'paisajes', 'rutina', 'inventos', 'materiales', 'sentidos', 'intruso'];
+export const CHALLENGE_IDS = ['rimas', 'silabas', 'repartir', 'mi-nombre', 'primeros-sonidos', 'compara', 'faltante', 'paisajes', 'rutina', 'inventos', 'materiales', 'sentidos', 'intruso'];

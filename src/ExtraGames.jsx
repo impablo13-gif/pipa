@@ -1,25 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
+import { useRoundRandom, useRoundRecord } from './roundSession.js';
+import { useStore } from './store.js';
 import { Choice, Prompt, useTry } from './ui.jsx';
 import { challengeRound, CHALLENGE_IDS } from './challenges.js';
 import { sfx, speak } from './audio.js';
 
 function Challenge({ id, level, onSolved }) {
-  const [steps] = useState(() => challengeRound(id, level));
-  const [index, setIndex] = useState(0);
-  const total = useRef({ clean: true, mistakes: 0, hints: 0 });
+  const { settings } = useStore();
+  const random = useRoundRandom();
+  const [steps] = useState(() => challengeRound(id, level, random, settings.name));
+  const [record, setRecord] = useRoundRecord('challenge', { index: 0, clean: true, mistakes: 0, hints: 0 });
+  const { index } = record;
   const step = steps[index];
   const next = (result) => {
-    const score = total.current;
-    score.clean &&= result.clean;
-    score.mistakes += result.mistakes;
-    score.hints += result.hints;
-    if (index + 1 === steps.length) onSolved(score);
-    else setIndex(index + 1);
+    const score = { index: index + 1, clean: record.clean && result.clean,
+      mistakes: record.mistakes + result.mistakes, hints: record.hints + result.hints };
+    if (index + 1 === steps.length) onSolved({ ...score, praise: id === 'primeros-sonidos' ? 'Has encontrado palabras que empiezan igual.' : undefined });
+    else setRecord(score);
   };
   return (
-    <Choice key={index} say={step.say} show={step.show} onSolved={next}
+    <Choice key={index} hintText={id === 'primeros-sonidos' ? 'Escucha cómo empieza. Busca otra palabra que empiece por ' + step.subject.caption.slice(0, 2) + '.' : undefined} say={step.say} show={step.show} onSolved={next}
       subject={<div className="challenge-picture">
         {step.subject && <span className="challenge-figure" aria-label={step.subject.name}>{step.subject.icon}</span>}
+        {step.subject?.caption && <strong>{step.subject.cue && <mark>{step.subject.cue}</mark>}{step.subject.cue ? step.subject.caption.slice(2) : step.subject.caption}</strong>}
         {steps.length > 1 && <small aria-label={'Paso ' + (index + 1) + ' de ' + steps.length}>{index + 1} / {steps.length}</small>}
       </div>}
       options={step.options.map((choice) => ({
@@ -40,11 +43,12 @@ const NOTES = [
 
 function Echo({ level, onSolved }) {
   const notes = NOTES.slice(0, level + 2);
-  const [pattern] = useState(() => Array.from({ length: [2, 3, 5][level] }, () => Math.floor(Math.random() * notes.length)));
+  const random = useRoundRandom();
+  const [pattern] = useState(() => Array.from({ length: [2, 3, 5][level] }, () => Math.floor(random() * notes.length)));
   const [active, setActive] = useState(null);
   const [playing, setPlaying] = useState(false);
-  const [index, setIndex] = useState(0);
-  const [heard, setHeard] = useState(false);
+  const [index, setIndex] = useRoundRecord('echo-index', 0);
+  const [heard, setHeard] = useRoundRecord('echo-heard', false);
   const replayed = useRef(false);
   const timer = useRef([]);
   const { check, hint } = useTry((result) => onSolved({ ...result, clean: result.clean && !replayed.current, hints: result.hints + Number(replayed.current) }));
@@ -65,10 +69,9 @@ function Echo({ level, onSolved }) {
 
   const select = (note) => {
     if (!heard || playing || index >= pattern.length) return;
-    if (check(note === pattern[index], index + 1 === pattern.length)) {
-      sfx.note(notes[note].pitch);
-      setIndex(index + 1);
-    }
+    const correct = note === pattern[index];
+    if (correct && index + 1 < pattern.length) setIndex(index + 1);
+    if (check(correct, index + 1 === pattern.length)) sfx.note(notes[note].pitch);
   };
 
   return <div className="stage">
@@ -104,13 +107,15 @@ const PATHS = [
 ];
 
 function Trace({ level, onSolved }) {
-  const [puzzle] = useState(() => PATHS[level][Math.floor(Math.random() * PATHS[level].length)]);
+  const random = useRoundRandom();
+  const [puzzle] = useState(() => PATHS[level][Math.floor(random() * PATHS[level].length)]);
   const { points, icon } = puzzle;
-  const [index, setIndex] = useState(1);
+  const [index, setIndex] = useRoundRecord('trace-index', 1);
   const { check, hint } = useTry(onSolved);
   const select = (i) => {
     if (index >= points.length || i < index) return;
-    if (check(i === index, i === points.length - 1)) setIndex(i + 1);
+    if (i === index && i < points.length - 1) setIndex(i + 1);
+    check(i === index, i === points.length - 1);
   };
   const path = points.map(([x, y]) => x + ',' + y).join(' ');
   return <div className="stage">

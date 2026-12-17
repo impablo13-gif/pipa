@@ -4,12 +4,14 @@ import { WORLDS, ANIMALS, CONTINENTS, COUNTRIES, ERAS, PAINTS, MIXES, PLANT_GOOD
 import { S } from './say.js';
 import { STORIES, pageSay } from './stories.js';
 import { PLACES, ERA_EXTRA } from './world.js';
+import { PIPA_LINES } from './pipaLines.js';
 
 export const DEFAULT_NAME = 'Carmen';
 
 export function allPhrases(name = DEFAULT_NAME) {
   const o = new Set();
   const add = (t) => o.add(t);
+  Object.values(PIPA_LINES).forEach(add);
   WORLDS.forEach((w) => { add(w.name); if (w.id !== 'atelier') add(S.hello(name, w.name)); });
   add(S.welcome(name)); add(S.you(name));
   PRAISE.forEach((p) => { add(S.praise(p, name)); add(S.sticker(S.praise(p, name))); });
@@ -36,6 +38,6 @@ export function allPhrases(name = DEFAULT_NAME) {
     p.things.forEach(([, n]) => { add(S.thing(n, p)); add(S.where(n)); });
   });
   ERAS.forEach((e) => add(S.era(e, ERA_EXTRA[e.id])));
-  STORIES.forEach((s) => s.pages.forEach((p) => { add(pageSay(p)); if (p.act) add(p.act.done ?? p.act.yes); }));
+  STORIES.forEach((s) => s.pages.forEach((p) => { add(pageSay(p)); if (p.act?.type === 'branch') p.act.paths.forEach(add); else if (p.act) add(p.act.done ?? p.act.yes); }));
   return [...o];
 }
