@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allPhrases } from '../src/phrases.js';
+import { PIPA_LINES } from '../src/pipaLines.js';
 import { hash } from '../src/say.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -13,7 +14,8 @@ const out = path.join(root, 'public', 'voice');
 const envFile = path.join(root, '.env.local');
 if (fs.existsSync(envFile)) for (const l of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) { const m = l.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/); if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, ''); }
 
-const phrases = allPhrases();
+const dialogue = process.argv.includes('--dialogue');
+const phrases = dialogue ? Object.values(PIPA_LINES) : allPhrases();
 const chars = phrases.reduce((n, p) => n + p.length, 0);
 console.log(`${phrases.length} frases, ${chars} caracteres`);
 if (process.argv.includes('--dry')) process.exit(0);
@@ -35,7 +37,11 @@ for (const text of phrases) {
     headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ text, model_id: process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2', language_code: 'es', voice_settings: { stability: 0.55, similarity_boost: 0.75, style: 0.2 } }),
   });
-  if (!r.ok) { console.error(`Error ${r.status} en «${text}»: ${(await r.text()).slice(0, 200)}`); break; }
+  if (!r.ok) {
+    console.error(`Error ${r.status} en «${text}»: ${(await r.text()).slice(0, 200)}`);
+    process.exitCode = 1;
+    break;
+  }
   fs.writeFileSync(path.join(out, `${k}.mp3`), Buffer.from(await r.arrayBuffer()));
   idx[k] = text.slice(0, 40);
   fs.writeFileSync(idxFile, JSON.stringify(idx, null, 1));
