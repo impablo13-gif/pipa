@@ -126,11 +126,12 @@ export function Epoca({ level, onSolved }) {
 const blob = (k, extra = '') => <span className={`blob ${extra}`} style={{ background: PAINTS[k].hex }} />;
 const colorOpts = (keys, answer) => keys.map((k) => ({ id: k, label: PAINTS[k].name, correct: k === answer, view: blob(k) }));
 let lastColorMode;
+let recentColors = [];
 
 // Cuatro juegos de color: hacer un color, ver qué sale, qué color falta y de qué color es algo.
 export function Colores({ level, onSolved }) {
   const random = useRoundRandom();
-  const [r] = useState(() => { const x = colorRound(level, random, lastColorMode); lastColorMode = x.mode; return x; });
+  const [r] = useState(() => { const x = colorRound(level, random, lastColorMode, recentColors); lastColorMode = x.mode; recentColors = [x.res ?? x.answer, ...recentColors].slice(0, 3); return x; });
   const N = (k) => PAINTS[k].name;
   if (r.mode === 'resultado') return <Choice say={S.mixResult(N(r.a), N(r.b))} show="¿Qué color sale?" onSolved={onSolved}
     subject={<span className="mixrow">{blob(r.a)}<b className="op">+</b>{blob(r.b)}<b className="op">=</b><b className="op">❓</b></span>}

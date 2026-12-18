@@ -182,3 +182,15 @@ describe('juegos de color variados', () => {
     });
   }
 });
+
+it('colores: no repite el color de las últimas rondas', () => {
+  for (const level of [0, 1, 2]) {
+    const recent = [];
+    for (let i = 0; i < 300; i++) {
+      const c = G.colorRound(level, Math.random, undefined, recent.slice(0, 2));
+      const key = c.res ?? c.answer;
+      expect(recent.slice(0, 2)).not.toContain(key);
+      recent.unshift(key);
+    }
+  }
+});
