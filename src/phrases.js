@@ -1,6 +1,6 @@
 // Enumera todas las frases estáticas (con el nombre por defecto) para pregrabarlas.
 // Frases con datos variables (p. ej. el recuento de estrellas del álbum) usan la voz del sistema.
-import { WORLDS, ANIMALS, CONTINENTS, COUNTRIES, ERAS, PAINTS, MIXES, PLANT_GOOD, PLANT_BAD, PRAISE, WORDS } from './content.js';
+import { WORLDS, ANIMALS, CONTINENTS, COUNTRIES, ERAS, PAINTS, MIXES, MIXES_PLUS, COLOR_THINGS, PLANT_GOOD, PLANT_BAD, PRAISE, WORDS } from './content.js';
 import { S } from './say.js';
 import { STORIES, pageSay } from './stories.js';
 import { PLACES, ERA_EXTRA } from './world.js';
@@ -26,10 +26,12 @@ export function allPhrases(name = DEFAULT_NAME) {
   ERAS.forEach((e) => { add(e.name); add(S.eraQ(e)); add(S.wrong(e.name)); });
   [...PLANT_GOOD].forEach((i) => { add(S.plantYes(i.name)); });
   [...PLANT_GOOD, ...PLANT_BAD].forEach((i) => { if (!i.good) add(S.plantNo(i.name)); });
-  MIXES.forEach((m) => {
+  [...MIXES, ...MIXES_PLUS].forEach((m) => {
     const [a, b, r] = [PAINTS[m.a].name, PAINTS[m.b].name, PAINTS[m.res].name];
-    add(S.mix(r)); add(S.mixOk(a, b, r)); add(S.mixNo(r));
+    add(S.mix(r)); add(S.mixOk(a, b, r)); add(S.mixNo(r)); add(S.mixResult(a, b)); add(S.mixMissing(a, r)); add(S.mixMissing(b, r)); add(S.wrong(r));
   });
+  add(S.mixNone);
+  COLOR_THINGS.forEach((t) => add(S.colorOf(t.say)));
   [S.atlas, S.linea, S.storyEnd].forEach(add);
   CONTINENTS.forEach((c) => add(S.cont(c)));
   ANIMALS.forEach((a) => add(S.home(a, CONTINENTS.find((c) => c.id === a.continent))));

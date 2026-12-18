@@ -95,13 +95,32 @@ export const ERAS = [
   { id: 'espacio', emoji: '🚀', name: 'Viajes al espacio', clue: 'Hace más de sesenta años una persona viajó por primera vez al espacio.' },
 ];
 
-export const SYMBOLS = ['🔴', '🔵', '🟡', '🟢', '⭐', '❤️'];
+export const SYMBOLS = ['🔴', '🔵', '🟡', '🟢', '⭐', '❤️', '🟣', '🟠', '🌙', '🍀', '🔷', '🌸'];
 
 // Pigmentos (pintura): rojo+amarillo=naranja, amarillo+azul=verde, rojo+azul=morado
 export const PAINTS = {
   red: { name: 'rojo', hex: '#ff6b6b' }, yellow: { name: 'amarillo', hex: '#ffd93d' }, blue: { name: 'azul', hex: '#4d96ff' },
   orange: { name: 'naranja', hex: '#ff9f45' }, green: { name: 'verde', hex: '#5bc97a' }, purple: { name: 'morado', hex: '#9b6bff' },
+  white: { name: 'blanco', hex: '#ffffff' }, pink: { name: 'rosa', hex: '#ff9ec7' }, sky: { name: 'celeste', hex: '#8fd3ff' },
+  brown: { name: 'marrón', hex: '#a9744f' },
 };
+// Mezclas con blanco (colores claros) y verde+rojo (marrón). Aparte de MIXES: esas tres son las primarias.
+export const MIXES_PLUS = [
+  { a: 'red', b: 'white', res: 'pink' },
+  { a: 'blue', b: 'white', res: 'sky' },
+  { a: 'red', b: 'green', res: 'brown' },
+];
+// Objetos con su color, para «¿de qué color es?».
+export const COLOR_THINGS = [
+  { emoji: '🍓', say: 'la fresa', color: 'red' }, { emoji: '🍅', say: 'el tomate', color: 'red' },
+  { emoji: '🍌', say: 'el plátano', color: 'yellow' }, { emoji: '🌻', say: 'el girasol', color: 'yellow' },
+  { emoji: '🫐', say: 'los arándanos', color: 'blue' }, { emoji: '🐳', say: 'la ballena azul', color: 'blue' },
+  { emoji: '🥕', say: 'la zanahoria', color: 'orange' }, { emoji: '🍊', say: 'la mandarina', color: 'orange' },
+  { emoji: '🥦', say: 'el brócoli', color: 'green' }, { emoji: '🐸', say: 'la rana', color: 'green' },
+  { emoji: '🍇', say: 'las uvas moradas', color: 'purple' }, { emoji: '🍆', say: 'la berenjena', color: 'purple' },
+  { emoji: '🐷', say: 'el cerdito', color: 'pink' }, { emoji: '☁️', say: 'las nubes', color: 'white' },
+  { emoji: '🍫', say: 'el chocolate', color: 'brown' }, { emoji: '🐻', say: 'el oso pardo', color: 'brown' },
+];
 export const MIXES = [
   { a: 'red', b: 'yellow', res: 'orange' },
   { a: 'yellow', b: 'blue', res: 'green' },
@@ -119,6 +138,6 @@ export const PLANT_BAD = [
   { id: 'coche', emoji: '🚗', name: 'el coche' },
 ];
 
-export const MEMORY_SYMS = ['🐶', '🐱', '🐸', '🦊', '🐼', '🦁', '🐮', '🐰'];
+export const MEMORY_SYMS = ['🐶', '🐱', '🐸', '🦊', '🐼', '🦁', '🐮', '🐰', '🐯', '🐵', '🦉', '🐢', '🐙', '🦄', '🐝', '🦋'];
 export const PRAISE = ['¡Muy bien!', '¡Lo has conseguido!', '¡Estupendo!', '¡Genial!', '¡Fantástico!', '¡Muy bien, {n}!', '¡Qué bien lo haces, {n}!', '¡Eso es, {n}!'];
 export const APP_NAME = 'Pipa';

@@ -1,5 +1,5 @@
 // Generadores de rondas (puros y testeables). level 0..2; r = función aleatoria inyectable.
-import { ANIMALS, CONTINENTS, COUNTRIES, ERAS, SYMBOLS, MIXES, PLANT_GOOD, PLANT_BAD } from './content.js';
+import { ANIMALS, CONTINENTS, COUNTRIES, ERAS, SYMBOLS, MIXES, MIXES_PLUS, COLOR_THINGS, PLANT_GOOD, PLANT_BAD } from './content.js';
 
 export const shuffle = (a, r = Math.random) => {
   const b = [...a];
@@ -45,11 +45,37 @@ export function patternRound(level, r = Math.random) {
   return { shown, answer, options: shuffle([answer, ...distract], r), used: [...used] };
 }
 
-export function mixRound(level, r = Math.random) {
-  const pool = MIXES.slice(0, Math.min(3, level + 2));
-  return pool[Math.floor(r() * pool.length)];
+const ALL_MIXES = [...MIXES, ...MIXES_PLUS];
+export const mixOf = (x, y) => ALL_MIXES.find((m) => (m.a === x && m.b === y) || (m.a === y && m.b === x))?.res;
+
+// Paleta disponible y colores objetivo según el nivel (0 = solo primarios).
+export const PALETTE = [['red', 'yellow', 'blue'], ['red', 'yellow', 'blue', 'white'], ['red', 'yellow', 'blue', 'white', 'green']];
+const mixesFor = (level) => ALL_MIXES.filter((m) => [MIXES, MIXES.concat(MIXES_PLUS.slice(0, 2)), ALL_MIXES][level].includes(m));
+const COLOR_MODES = [['hacer', 'resultado', 'objeto'], ['hacer', 'resultado', 'falta', 'objeto'], ['hacer', 'resultado', 'falta', 'objeto']];
+
+// Cuatro tipos de juego de color; nunca repite el anterior (prev) si hay alternativa.
+export function colorRound(level, r = Math.random, prev) {
+  const modes = COLOR_MODES[level].filter((m) => m !== prev);
+  const mode = modes[Math.floor(r() * modes.length)];
+  const mixes = mixesFor(level);
+  if (mode === 'objeto') {
+    const thing = shuffle(COLOR_THINGS.filter((t) => level > 0 || MIXES.some((m) => m.a === t.color || m.b === t.color || m.res === t.color)), r)[0];
+    const basic = new Set(MIXES.flatMap((m) => [m.a, m.b, m.res]));
+    const pool = [...new Set(COLOR_THINGS.map((t) => t.color))].filter((c) => c !== thing.color && (level > 0 || basic.has(c)));
+    return { mode, thing, answer: thing.color, options: shuffle([thing.color, ...shuffle(pool, r).slice(0, level + 1)], r) };
+  }
+  const m = shuffle(mixes, r)[0];
+  const [x, y] = r() < 0.5 ? [m.a, m.b] : [m.b, m.a];
+  if (mode === 'resultado') {
+    const wrong = shuffle([...new Set(mixes.map((q) => q.res))].filter((c) => c !== m.res), r).slice(0, level + 1);
+    return { mode, a: x, b: y, res: m.res, answer: m.res, options: shuffle([m.res, ...wrong], r) };
+  }
+  if (mode === 'falta') {
+    const wrong = shuffle(PALETTE[level].filter((c) => c !== x && c !== y && mixOf(x, c) !== m.res), r).slice(0, level + 1);
+    return { mode, a: x, b: y, res: m.res, answer: y, options: shuffle([y, ...wrong], r) };
+  }
+  return { mode: 'hacer', a: m.a, b: m.b, res: m.res, palette: PALETTE[level] };
 }
-export const mixOf = (x, y) => MIXES.find((m) => (m.a === x && m.b === y) || (m.a === y && m.b === x))?.res;
 
 export function eraOrderRound(level, r = Math.random) {
   const n = level + 3;

@@ -162,3 +162,23 @@ describe('frases pregrabables', () => {
     }
   });
 });
+
+describe('juegos de color variados', () => {
+  for (const level of [0, 1, 2]) {
+    it(`nivel ${level}: cada modo tiene una sola respuesta y nunca repite el anterior`, () => {
+      const modes = new Set();
+      let prev;
+      for (let i = 0; i < 400; i++) {
+        const c = G.colorRound(level, Math.random, prev);
+        expect(c.mode).not.toBe(prev);
+        prev = c.mode; modes.add(c.mode);
+        if (c.mode === 'hacer') { expect(G.mixOf(c.a, c.b)).toBe(c.res); expect(c.palette).toContain(c.a); expect(c.palette).toContain(c.b); continue; }
+        expect(new Set(c.options).size).toBe(c.options.length);
+        expect(c.options.filter((o) => o === c.answer)).toHaveLength(1);
+        if (c.mode === 'resultado') expect(G.mixOf(c.a, c.b)).toBe(c.answer);
+        if (c.mode === 'falta') expect(c.options.filter((o) => G.mixOf(c.a, o) === c.res)).toEqual([c.answer]);
+      }
+      expect(modes.size).toBe(level === 0 ? 3 : 4);
+    });
+  }
+});

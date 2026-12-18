@@ -2,14 +2,14 @@
 import { useRef, useState } from 'react';
 import { Choice, Flag, Prompt, useTry } from './ui.jsx';
 import { speak, sfx } from './audio.js';
-import { PAINTS, WORDS } from './content.js';
+import { MEMORY_SYMS, PAINTS, WORDS } from './content.js';
 import { S } from './say.js';
 import { AnimalCare, PlantCare } from './LabCare.jsx';
 import { Expedition, FloatLab, RhythmPlay, ShadowLab, Together, WaterMaterials } from './Playgrounds.jsx';
 import { useRoundRandom, useRoundRecord } from './roundSession.js';
 import { EXTRA_ACTS } from './ExtraGames.jsx';
 import { Ubica, Encuentra } from './Atlas.jsx';
-import { shuffle, animalRound, flagRound, sumRound, patternRound, mixRound, mixOf, eraOrderRound, eraClueRound, appleRound } from './gen.js';
+import { shuffle, animalRound, flagRound, sumRound, patternRound, colorRound, mixOf, eraOrderRound, eraClueRound, appleRound } from './gen.js';
 
 const useOnce = (f, level) => { const random = useRoundRandom(); return useState(() => f(level, random))[0]; };
 
@@ -123,8 +123,27 @@ export function Epoca({ level, onSolved }) {
   );
 }
 
+const blob = (k, extra = '') => <span className={`blob ${extra}`} style={{ background: PAINTS[k].hex }} />;
+const colorOpts = (keys, answer) => keys.map((k) => ({ id: k, label: PAINTS[k].name, correct: k === answer, view: blob(k) }));
+let lastColorMode;
+
+// Cuatro juegos de color: hacer un color, ver qué sale, qué color falta y de qué color es algo.
 export function Colores({ level, onSolved }) {
-  const target = useOnce(mixRound, level);
+  const random = useRoundRandom();
+  const [r] = useState(() => { const x = colorRound(level, random, lastColorMode); lastColorMode = x.mode; return x; });
+  const N = (k) => PAINTS[k].name;
+  if (r.mode === 'resultado') return <Choice say={S.mixResult(N(r.a), N(r.b))} show="¿Qué color sale?" onSolved={onSolved}
+    subject={<span className="mixrow">{blob(r.a)}<b className="op">+</b>{blob(r.b)}<b className="op">=</b><b className="op">❓</b></span>}
+    options={colorOpts(r.options, r.answer)} />;
+  if (r.mode === 'falta') return <Choice say={S.mixMissing(N(r.a), N(r.res))} show="¿Qué color falta?" onSolved={onSolved}
+    subject={<span className="mixrow">{blob(r.a)}<b className="op">+</b><b className="op">❓</b><b className="op">=</b>{blob(r.res)}</span>}
+    options={colorOpts(r.options, r.answer)} />;
+  if (r.mode === 'objeto') return <Choice say={S.colorOf(r.thing.say)} show={`¿De qué color es ${r.thing.say}?`} onSolved={onSolved}
+    subject={<span className="big">{r.thing.emoji}</span>} options={colorOpts(r.options, r.answer)} />;
+  return <MezclaLibre r={r} onSolved={onSolved} />;
+}
+
+function MezclaLibre({ r, onSolved }) {
   const [picks, setPicks] = useState([]);
   const [result, setResult] = useState(null);
   const { check, hint } = useTry(onSolved);
@@ -133,27 +152,27 @@ export function Colores({ level, onSolved }) {
     const p = [...picks, k];
     setPicks(p); sfx.pop();
     if (p.length < 2) return;
-    const res = mixOf(p[0], p[1]);
+    const res = mixOf(p[0], p[1]) ?? 'none';
     setResult(res);
-    if (check(res === target.res)) { speak(S.mixOk(PAINTS[p[0]].name, PAINTS[p[1]].name, PAINTS[res].name)); return; }
-    speak(S.mixNo(PAINTS[res].name));
+    if (check(res === r.res)) { speak(S.mixOk(PAINTS[p[0]].name, PAINTS[p[1]].name, PAINTS[res].name)); return; }
+    speak(res === 'none' ? S.mixNone : S.mixNo(PAINTS[res].name));
     setTimeout(() => { setPicks([]); setResult(null); }, 1600);
   };
   return (
     <div className="stage">
-      <Prompt say={S.mix(PAINTS[target.res].name)} show="Mezcla dos colores" />
+      <Prompt say={S.mix(PAINTS[r.res].name)} show="Mezcla dos colores" />
       <div className="mixrow">
-        <span className="blob" style={{ background: PAINTS[target.res].hex }} aria-label={`Color objetivo: ${PAINTS[target.res].name}`} />
+        <span className="blob" style={{ background: PAINTS[r.res].hex }} aria-label={`Color objetivo: ${PAINTS[r.res].name}`} />
         <b className="op">=</b>
         <span className="blob small" style={{ background: picks[0] ? PAINTS[picks[0]].hex : '#fff' }} />
         <b className="op">+</b>
         <span className="blob small" style={{ background: picks[1] ? PAINTS[picks[1]].hex : '#fff' }} />
         <b className="op">→</b>
-        <span className="blob" style={{ background: result ? PAINTS[result].hex : '#fff' }} />
+        <span className="blob" style={{ background: result ? (PAINTS[result]?.hex ?? '#d9d2c5') : '#fff' }} />
       </div>
       <div className="opts">
-        {['red', 'yellow', 'blue'].map((k) => (
-          <button key={k} className={`opt paint${hint && (k === target.a || k === target.b) ? ' hint' : ''}`} aria-label={PAINTS[k].name} onClick={() => tap(k)}>
+        {r.palette.map((k) => (
+          <button key={k} className={`opt paint${hint && (k === r.a || k === r.b) ? ' hint' : ''}`} aria-label={PAINTS[k].name} onClick={() => tap(k)}>
             <span className="blob" style={{ background: PAINTS[k].hex }} />
           </button>
         ))}
@@ -166,7 +185,7 @@ export function Memoria({ level, onSolved }) {
   const random = useRoundRandom();
   const pairs = [3, 4, 6][level];
   const [cards] = useState(() => {
-    const syms = shuffle(['🐶', '🐱', '🐸', '🦊', '🐼', '🦁', '🐮', '🐰'], random).slice(0, pairs);
+    const syms = shuffle(MEMORY_SYMS, random).slice(0, pairs);
     return shuffle([...syms, ...syms], random).map((s, i) => ({ id: i, s }));
   });
   const [open, setOpen] = useState([]);
